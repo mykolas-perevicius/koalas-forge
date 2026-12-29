@@ -936,6 +936,22 @@
         .installing {
             animation: pulse 2s ease-in-out infinite;
         }
+        .setup-plan { background: var(--bg-card); border-radius: var(--border-radius);
+            padding: 1.5rem; box-shadow: var(--shadow-sm); margin-bottom: 2rem; }
+        .setup-plan p, .plan-step small { color: var(--text-secondary); }
+        .plan-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; }
+        .plan-tools select { background: var(--bg-primary); color: inherit; padding: .8rem;
+            border-radius: 8px; border: 1px solid var(--moss); font: inherit; max-width: 100%; }
+        #installModal .modal-content { max-width: 850px; }
+        .plan-step { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem;
+            padding: .9rem 0; border-bottom: 1px solid var(--bg-secondary); }
+        .plan-step strong { border-radius: .4rem; background: var(--bamboo); text-align: center;
+            padding: .2rem .4rem; align-self: start; font-size: .85rem; }
+        .plan-step [data-action="cannot-do"] { background: var(--blossom); }
+        .plan-step [data-action="skip"] { background: var(--bg-secondary); }
+        .plan-step [data-action="upgrade"] { background: var(--sky); }
+        .plan-step code { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
+        #planNext { margin-top: 1rem; }
     </style>
 </head>
 <body>
@@ -953,11 +969,26 @@
             <span class="koala-icon">🐨</span>
             Koala's Forge
         </h1>
-        <p>Preview a sample selection. Use the koala CLI to install apps.</p>
+        <p>See what would change on this computer. Apply the plan in your terminal.</p>
     </div>
 
     <!-- Mode Toggle -->
     <div class="container">
+        <section class="setup-plan">
+            <h2>Plan a new computer</h2>
+            <p>Choose a starter setup or open a JSON profile from <code>koala capture</code>.</p>
+            <div class="plan-tools">
+                <select aria-label="Starter profile" id="starter">
+                    <option value="web-developer">Web developer</option>
+                    <option value="python-and-data">Python and data</option>
+                    <option value="video-and-streaming">Video and streaming</option>
+                    <option value="family-laptop">Family laptop</option>
+                </select>
+                <button class="btn btn-primary" id="reviewPlan">Review plan</button>
+                <button class="btn btn-secondary" id="openProfile">Open profile</button>
+                <input type="file" accept=".json" id="profileFile" hidden>
+            </div>
+        </section>
         <div class="mode-toggle">
             <button class="mode-btn active" onclick="switchMode('wizard')">
                 🧙 Wizard Mode
@@ -1157,12 +1188,17 @@
     <div class="modal" id="installModal">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title">Selection preview</h2>
+                <h2 class="modal-title">Setup plan</h2>
                 <button class="close-btn" onclick="closeInstallModal()">×</button>
             </div>
 
-            <p>No software was installed or checked for compatibility.</p>
-            <pre class="installation-log" id="installLog"></pre>
+            <p id="planStatus" role="status"></p>
+            <div id="installLog"></div>
+            <div id="planNext" hidden>
+                <button class="btn btn-primary" id="savePlan">Save plan</button>
+                <p>From the repository, run <code>./koala apply path/to/plan.json</code> with the saved file.
+                Review the commands and confirm once.</p>
+            </div>
         </div>
     </div>
 
@@ -1989,12 +2025,72 @@
                 .catch(err => console.log('Could not fetch installed apps:', err));
         }
 
-        function startInstallation() {
-            if (selectedApps.size === 0) return;
+        const profileFile = document.getElementById('profileFile');
+        document.getElementById('reviewPlan').onclick = () => previewPlan(document.getElementById('starter').value);
+        document.getElementById('openProfile').onclick = () => profileFile.click();
+        profileFile.onchange = async () => {
+            const file = profileFile.files[0];
+            if (!file) return;
+            profileFile.value = '';
+            try {
+                if (file.size > 262144) throw new Error();
+                const data = JSON.parse(await file.text());
+                if (!Array.isArray(data?.packages)) throw new Error();
+                previewPlan({version: data.version, packages: data.packages});
+            } catch {
+                alert('Choose a JSON profile under 256 KiB.');
+            }
+        };
 
-            const names = Array.from(selectedApps, id => findAppById(id)?.name || 'Unknown app');
-            document.getElementById('installLog').textContent = names.join('\n');
+        function startInstallation() {
+            if (selectedApps.size) previewPlan({packages: Array.from(selectedApps)});
+        }
+
+        let previewNumber = 0;
+        async function previewPlan(source) {
+            const number = ++previewNumber;
+            const log = document.getElementById('installLog');
+            const status = document.getElementById('planStatus');
+            const next = document.getElementById('planNext');
+            log.replaceChildren();
+            next.hidden = true;
+            status.textContent = 'Checking installed packages…';
             document.getElementById('installModal').classList.add('active');
+            try {
+                const response = await fetch('/api/plan', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(source)
+                });
+                const result = await response.json();
+                if (number !== previewNumber) return;
+                if (!response.ok) throw new Error(result.error);
+                status.textContent = result.manager + ' · ' + result.steps.length + ' apps · No software was installed.';
+                for (const row of result.steps) {
+                    const entry = document.createElement('div');
+                    entry.className = 'plan-step';
+                    const badge = document.createElement('strong');
+                    badge.dataset.action = row.action;
+                    badge.textContent = row.action;
+                    const detail = document.createElement('div');
+                    detail.textContent = row.id;
+                    const command = document.createElement(row.command ? 'code' : 'small');
+                    command.textContent = row.command || 'No command (' + row.reason + ')';
+                    if (!row.command) detail.append(document.createElement('br'));
+                    detail.append(command);
+                    entry.append(badge, detail);
+                    log.append(entry);
+                }
+                next.hidden = !result.steps.some(row => row.command);
+                document.getElementById('savePlan').onclick = () => {
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}));
+                    link.download = 'plan.json';
+                    link.click();
+                    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                };
+            } catch (error) {
+                if (number === previewNumber) status.textContent = error.message || 'Cannot preview this profile.';
+            }
         }
 
         function closeInstallModal() {

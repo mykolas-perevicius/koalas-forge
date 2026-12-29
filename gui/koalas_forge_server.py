@@ -23,6 +23,7 @@ import yaml
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.core.installer import get_installer
+from src.core.profiles import READY, plan, read_document
 
 # Configure logging
 logging.basicConfig(
@@ -95,6 +96,7 @@ class KoalasForgeServer:
         self.app.router.add_get('/api/status', self.get_status)
         self.app.router.add_get('/api/apps', self.get_apps)
         self.app.router.add_get('/api/installed-apps', self.get_installed_apps)
+        self.app.router.add_post('/api/plan', self.preview_profile)
         self.app.router.add_post('/api/install', self.start_install)
         self.app.router.add_post('/api/pause', self.pause_install)
         self.app.router.add_post('/api/resume', self.resume_install)
@@ -170,6 +172,18 @@ class KoalasForgeServer:
             logger.error(f"Error checking installed apps: {e}")
 
         return web.json_response({'installed': installed})
+
+    async def preview_profile(self, request):
+        """Only accept an inline profile or a bundled name, never a local path."""
+        try:
+            data = await request.json()
+            if isinstance(data, str) and data in READY:
+                data = read_document(data)
+            result = await asyncio.to_thread(plan, data)
+            return web.json_response(result, headers={'Cache-Control': 'no-store'})
+        except ValueError:
+            return web.json_response({'error': 'Choose a ready profile or valid Koala profile JSON.'},
+                                     status=400)
 
     async def start_install(self, request):
         """Start installation process"""

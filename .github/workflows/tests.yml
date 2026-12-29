@@ -1,4 +1,4 @@
-name: Linux tests
+name: Koala tests
 on: [push, pull_request]
 permissions:
   contents: read
@@ -19,3 +19,23 @@ jobs:
           bash -n launch.sh
           bash -n scripts/install_apps.sh
           bash -n scripts/error_handler.sh
+
+  profiles:
+    name: Read-only profiles on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Offline profile tests
+        run: python -S -m unittest discover -s tests -p test_profiles.py
+      - name: Plan and capture with the runner's package manager
+        run: python -S scripts/profile_smoke.py
