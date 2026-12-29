@@ -26,6 +26,16 @@ def profile(data):
 
 
 def read_document(name):
+    # Shareable selections are platform-bound IDs, never commands or paths.
+    manager, separator, ids = str(name).partition(':')
+    if separator and manager in MANAGERS.values():
+        if manager != MANAGERS.get(platform.system()):
+            raise ValueError('Choose the command for this operating system')
+        names = ids.split(',')
+        if (len(names) > len(CATALOG) or len(names) != len(set(names))
+                or any(app not in CATALOG for app in names)):
+            raise ValueError('Invalid app selection')
+        return profile({'packages': names})
     path = ROOT / (name + '.json') if name in READY else Path(name)
     if not path.is_file() or path.stat().st_size > 262144:
         raise ValueError('Choose a ready profile or a JSON file under 256 KiB')

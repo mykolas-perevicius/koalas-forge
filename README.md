@@ -2,6 +2,21 @@
 
 Set up a computer from a short list of apps. Koala compares your profile with the machine, shows the package-manager commands and asks before making changes. The profile commands need only Python 3.12 and the system's package manager. On Windows use `py koala` in place of `./koala`.
 
+## Pick and share apps
+
+Open [the picker](gui/koalas_forge.html) in a browser from a downloaded copy of the repository. The HTML file works offline, with no setup or server. Start with Study, Code, Make videos or Family laptop. Tick individual apps and choose the destination system.
+
+**Share setup** puts the app IDs and system in the URL fragment. A link works for people who can open the same page address. If you're using a local file or localhost, choose **Save shareable HTML** instead. The saved copy opens with your selection on another computer and excludes the machine inventory. Check the selection for anything you prefer to keep private.
+
+**Inspect script** explains each line when you tap it or press Enter. The script and short command both require a trusted copy of this repository on the destination computer. Save the script in that folder. For example, on Linux you can compare these two read-only previews.
+
+```sh
+python3 koala plan apt:git,jq --json
+python3 koala-apt.py --json
+```
+
+Use a script saved for just Git and jq for that example. Run it without `--json` to review and confirm changes. Only run downloaded code after inspecting it. The package manager may require administrator approval. See [how download estimates and the weekly report work](docs/profiles.md).
+
 ## Try a profile
 
 From the repository root, choose a [starter profile](profiles/) or use a capture from another machine.
@@ -105,7 +120,7 @@ CLI state lives under `~/.koalas-forge`. Use `./koala privacy disable` to stop n
 
 ## Local web interfaces
 
-- Run `./launch.sh` and open [localhost:8080](http://localhost:8080). Use `--port 3000 --ws-port 8766` to change the ports. Choose a starter and click **Review plan**, or paste JSON and click **Preview capture**. The page loads a planning snapshot for the server computer once. Matching happens inside the page, with no network requests or browser storage for pasted text. Reload to refresh the snapshot. Save actionable plans and run `./koala apply path/to/plan.json` in your terminal. Wizard and expert selections use the same preview. Their sample sizes and suggestions are illustrative. Saved browser selections and classic CLI exports are different formats.
+- For a preview of the current computer, run `./launch.sh` and open [localhost:8080](http://localhost:8080). The page loads a plan snapshot for the local catalog. Choose the matching OS and select **Preview local plan**, or paste a capture. Matching stays in the browser. Refresh to check again. Static files do not probe your computer.
 - Stop that server with Ctrl+C before running `./koala dashboard` on port 8080. This separate experimental page lists the catalog. Its install and uninstall buttons invoke real CLI operations. Quick command examples must be run in a terminal.
 
 Keep both servers local. The preview server also exposes package-changing API routes. Close it when finished.
@@ -121,4 +136,4 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q tests
 ```
 
-After Python dependencies are present the suite works offline on Linux. It uses temporary home directories, fake package managers and local HTTP requests. It installs no apps and needs no sudo. GitHub Actions runs this suite on Ubuntu. The separate hosted profile jobs on Ubuntu, macOS and Windows install small tools for real, check replay, failure, resume and undo, then exchange allowlisted captures for read-only comparisons. Run the portable suite with `python -S -m unittest discover -s tests -p test_profiles.py`. For local diagnostics, `./koala self-test --quick` runs a smaller set of built-in checks.
+Use Node.js 20+ for the JavaScript parity tests. With Node and the Python dependencies present the suite works offline on Linux. It uses temporary home directories, fake package managers and local HTTP requests. It installs no apps and needs no sudo. GitHub Actions runs this suite on Ubuntu. The separate hosted profile jobs on Ubuntu, macOS and Windows install small tools for real, check replay, failure, resume and undo, then exchange allowlisted captures for read-only comparisons. Run the portable suite with `python -S -m unittest discover -s tests -p test_profiles.py`. Separate upgrade jobs install older hexyl releases on Ubuntu, Apple Silicon macOS and Windows, verify the new executable and check for a no-change plan. For local diagnostics, `./koala self-test --quick` runs a smaller set of built-in checks.

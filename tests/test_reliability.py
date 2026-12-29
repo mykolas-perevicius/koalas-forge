@@ -154,7 +154,7 @@ def test_web_preview_and_failed_install(monkeypatch, tmp_path):
         server = KoalasForgeServer()
         async with TestClient(TestServer(server.app)) as client:
             page = await (await client.get('/')).text()
-            assert 'Preview Selected Apps' in page
+            assert 'Inspect script' in page
             assert 'installed successfully' not in page
             for data in [{'apps': ['--help']}, {'apps': ['git'], 'dry_run': 'false'}]:
                 assert (await client.post('/api/install', json=data)).status == 400

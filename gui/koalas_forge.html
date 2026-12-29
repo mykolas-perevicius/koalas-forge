@@ -1,2151 +1,450 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🐨 Koala's Forge - Setup Made Simple</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        :root {
-            /* Pastel Nature Color Palette 🌿 */
-            --eucalyptus: #B8D8BA;      /* Soft sage green */
-            --sky: #C7E3F4;             /* Soft sky blue */
-            --earth: #E5D4C1;           /* Warm earth beige */
-            --blossom: #F4D8D8;         /* Soft pink */
-            --bamboo: #D9E8D1;          /* Light mint */
-            --sunset: #F5C7A9;          /* Soft coral */
-            --lavender: #D5C6E8;        /* Soft purple */
-            --moss: #A4C3A2;            /* Muted green */
-
-            /* Neutral colors */
-            --bg-primary: #FAFAF9;      /* Off-white */
-            --bg-secondary: #F5F3F0;    /* Soft beige */
-            --bg-card: #FFFFFF;
-            --text-primary: #2D3436;
-            --text-secondary: #636E72;
-            --text-muted: #95A5A6;
-
-            /* Semantic colors */
-            --success: #81C784;
-            --warning: #FFB74D;
-            --error: #E57373;
-            --info: #64B5F6;
-
-            /* Shadows and borders */
-            --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.05);
-            --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-            --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
-            --border-radius: 12px;
-        }
-
-        /* Dark Mode 🌙 */
-        [data-theme="dark"] {
-            /* Dark Nature Palette */
-            --eucalyptus: #4A6F4C;
-            --sky: #2C4A5E;
-            --earth: #5C4A3D;
-            --blossom: #5E3D4A;
-            --bamboo: #3D4A3D;
-            --sunset: #6E4A3D;
-            --lavender: #4A3D5E;
-            --moss: #3D5A3D;
-
-            /* Dark Neutral colors */
-            --bg-primary: #1A1A1A;
-            --bg-secondary: #252525;
-            --bg-card: #2A2A2A;
-            --text-primary: #E8E8E8;
-            --text-secondary: #B8B8B8;
-            --text-muted: #888888;
-
-            /* Dark Semantic colors */
-            --success: #66BB6A;
-            --warning: #FFA726;
-            --error: #EF5350;
-            --info: #42A5F5;
-
-            /* Dark Shadows */
-            --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.3);
-            --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-            --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
-        }
-
-        /* Theme transition */
-        body, .header, .card, .btn, .modal-content {
-            transition: background-color 0.3s ease, color 0.3s ease;
-        }
-
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, var(--bamboo) 0%, var(--sky) 50%, var(--blossom) 100%);
-            color: var(--text-primary);
-            min-height: 100vh;
-            line-height: 1.6;
-        }
-
-        /* Header */
-        .header {
-            background: linear-gradient(135deg, var(--eucalyptus) 0%, var(--moss) 100%);
-            padding: 2rem;
-            text-align: center;
-            box-shadow: var(--shadow-lg);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .header::before {
-            content: '🌿';
-            position: absolute;
-            font-size: 150px;
-            opacity: 0.1;
-            right: -30px;
-            top: -30px;
-            transform: rotate(-15deg);
-        }
-
-        .header h1 {
-            font-size: 3rem;
-            margin-bottom: 0.5rem;
-            color: var(--text-primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 1rem;
-        }
-
-        .koala-icon {
-            font-size: 3.5rem;
-            animation: wave 2s ease-in-out infinite;
-        }
-
-        @keyframes wave {
-            0%, 100% { transform: rotate(0deg); }
-            25% { transform: rotate(-10deg); }
-            75% { transform: rotate(10deg); }
-        }
-
-        .header p {
-            font-size: 1.2rem;
-            color: var(--text-secondary);
-            max-width: 600px;
-            margin: 0 auto;
-        }
-
-        /* Theme Toggle */
-        .theme-toggle {
-            position: absolute;
-            top: 1.5rem;
-            right: 2rem;
-            background: rgba(255, 255, 255, 0.2);
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            border-radius: 50%;
-            width: 50px;
-            height: 50px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            backdrop-filter: blur(10px);
-            z-index: 1000;
-        }
-
-        .theme-toggle:hover {
-            transform: scale(1.1) rotate(15deg);
-            background: rgba(255, 255, 255, 0.3);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-        }
-
-        .theme-icon {
-            font-size: 1.5rem;
-            transition: transform 0.3s ease;
-        }
-
-        /* Mode Toggle */
-        .mode-toggle {
-            display: flex;
-            justify-content: center;
-            gap: 1rem;
-            margin: 2rem auto;
-            max-width: 400px;
-        }
-
-        .mode-btn {
-            flex: 1;
-            padding: 1rem 2rem;
-            background: var(--bg-card);
-            border: 3px solid transparent;
-            border-radius: var(--border-radius);
-            cursor: pointer;
-            transition: all 0.3s ease;
-            box-shadow: var(--shadow-sm);
-            font-size: 1.1rem;
-            font-weight: 600;
-        }
-
-        .mode-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-md);
-        }
-
-        .mode-btn.active {
-            border-color: var(--eucalyptus);
-            background: var(--bamboo);
-        }
-
-        /* Container */
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-            padding: 2rem;
-        }
-
-        /* Wizard Mode */
-        .wizard-container {
-            background: var(--bg-card);
-            border-radius: var(--border-radius);
-            padding: 3rem;
-            box-shadow: var(--shadow-lg);
-            max-width: 800px;
-            margin: 0 auto;
-        }
-
-        .wizard-step {
-            display: none;
-        }
-
-        .wizard-step.active {
-            display: block;
-            animation: fadeIn 0.5s ease;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .wizard-step h2 {
-            color: var(--text-primary);
-            margin-bottom: 1.5rem;
-            font-size: 2rem;
-        }
-
-        .wizard-options {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1rem;
-            margin: 2rem 0;
-        }
-
-        .wizard-option {
-            background: var(--bg-primary);
-            border: 3px solid var(--bg-secondary);
-            border-radius: var(--border-radius);
-            padding: 1.5rem;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            text-align: center;
-        }
-
-        .wizard-option:hover {
-            border-color: var(--eucalyptus);
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-md);
-        }
-
-        .wizard-option.selected {
-            border-color: var(--moss);
-            background: var(--bamboo);
-        }
-
-        .wizard-option-icon {
-            font-size: 3rem;
-            margin-bottom: 0.5rem;
-        }
-
-        .wizard-option-title {
-            font-weight: 600;
-            margin-bottom: 0.5rem;
-        }
-
-        .wizard-option-desc {
-            font-size: 0.9rem;
-            color: var(--text-secondary);
-        }
-
-        .wizard-navigation {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 2rem;
-        }
-
-        /* Expert Mode */
-        .expert-container {
-            display: none;
-        }
-
-        .expert-container.active {
-            display: block;
-        }
-
-        /* Preset Packs */
-        .preset-packs {
-            background: var(--bg-card);
-            border-radius: var(--border-radius);
-            padding: 2rem;
-            box-shadow: var(--shadow-md);
-            margin-bottom: 2rem;
-        }
-
-        .preset-packs h2 {
-            margin-bottom: 1.5rem;
-            color: var(--text-primary);
-        }
-
-        .preset-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 1rem;
-        }
-
-        .preset-pack {
-            background: linear-gradient(135deg, var(--bamboo), var(--eucalyptus));
-            border-radius: var(--border-radius);
-            padding: 1.5rem;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            border: 3px solid transparent;
-        }
-
-        .preset-pack:hover {
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-lg);
-        }
-
-        .preset-pack.selected {
-            border-color: var(--moss);
-            box-shadow: 0 0 0 3px rgba(164, 195, 162, 0.3);
-        }
-
-        .preset-pack-header {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            margin-bottom: 1rem;
-        }
-
-        .preset-pack-icon {
-            font-size: 2.5rem;
-        }
-
-        .preset-pack-title {
-            font-weight: 700;
-            font-size: 1.2rem;
-        }
-
-        .preset-pack-apps {
-            font-size: 0.9rem;
-            color: var(--text-secondary);
-            margin-top: 0.5rem;
-        }
-
-        .preset-pack-count {
-            display: inline-block;
-            background: var(--bg-card);
-            padding: 0.25rem 0.75rem;
-            border-radius: 20px;
-            font-size: 0.85rem;
-            font-weight: 600;
-            margin-top: 0.5rem;
-        }
-
-        /* Search Bar */
-        .search-section {
-            background: var(--bg-card);
-            border-radius: var(--border-radius);
-            padding: 1.5rem;
-            box-shadow: var(--shadow-md);
-            margin-bottom: 2rem;
-        }
-
-        .search-bar {
-            width: 100%;
-            padding: 1rem 1.5rem;
-            font-size: 1.1rem;
-            border: 2px solid var(--bg-secondary);
-            border-radius: var(--border-radius);
-            background: var(--bg-primary);
-            transition: all 0.3s ease;
-        }
-
-        .search-bar:focus {
-            outline: none;
-            border-color: var(--eucalyptus);
-            box-shadow: 0 0 0 3px rgba(184, 216, 186, 0.2);
-        }
-
-        /* Category Tabs */
-        .category-tabs {
-            display: flex;
-            gap: 0.5rem;
-            overflow-x: auto;
-            padding-bottom: 0.5rem;
-            margin-bottom: 1.5rem;
-        }
-
-        .category-tab {
-            padding: 0.75rem 1.5rem;
-            background: var(--bg-secondary);
-            border: none;
-            border-radius: var(--border-radius);
-            cursor: pointer;
-            white-space: nowrap;
-            transition: all 0.3s ease;
-            font-weight: 600;
-        }
-
-        .category-tab:hover {
-            background: var(--bamboo);
-        }
-
-        .category-tab.active {
-            background: var(--eucalyptus);
-            color: var(--text-primary);
-        }
-
-        /* Recommendations Section */
-        .recommendations-section {
-            background: linear-gradient(135deg, var(--eucalyptus) 0%, var(--moss) 100%);
-            border-radius: var(--border-radius);
-            padding: 1.5rem;
-            margin-bottom: 2rem;
-            display: none;
-        }
-
-        .recommendations-section.visible {
-            display: block;
-        }
-
-        .recommendations-header {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            margin-bottom: 1rem;
-            color: white;
-        }
-
-        .recommendations-title {
-            font-size: 1.2rem;
-            font-weight: 700;
-        }
-
-        .recommendations-subtitle {
-            color: rgba(255, 255, 255, 0.9);
-            font-size: 0.9rem;
-            margin-bottom: 1rem;
-        }
-
-        .recommendations-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-            gap: 0.75rem;
-        }
-
-        .recommendation-card {
-            background: white;
-            border-radius: 8px;
-            padding: 1rem;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            border: 2px solid transparent;
-        }
-
-        [data-theme="dark"] .recommendation-card {
-            background: var(--bg-card);
-        }
-
-        .recommendation-card:hover {
-            transform: translateY(-2px);
-            border-color: var(--eucalyptus);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-        }
-
-        .recommendation-card.selected {
-            border-color: var(--moss);
-            background: var(--bamboo);
-        }
-
-        .recommendation-name {
-            font-weight: 600;
-            margin-bottom: 0.25rem;
-            color: var(--text-primary);
-        }
-
-        .recommendation-description {
-            font-size: 0.85rem;
-            color: var(--text-secondary);
-            margin-bottom: 0.5rem;
-        }
-
-        .recommendation-reason {
-            font-size: 0.75rem;
-            color: var(--moss);
-            font-style: italic;
-        }
-
-        /* Profile Management */
-        .profile-btn {
-            background: var(--eucalyptus);
-            color: white;
-            border: none;
-            padding: 0.75rem 1.5rem;
-            border-radius: var(--border-radius);
-            cursor: pointer;
-            font-weight: 600;
-            transition: all 0.3s ease;
-        }
-
-        .profile-btn:hover {
-            background: var(--moss);
-            transform: translateY(-2px);
-        }
-
-        .profile-modal {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.7);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 2000;
-        }
-
-        .profile-modal.visible {
-            display: flex;
-        }
-
-        .profile-modal-content {
-            background: var(--bg-primary);
-            border-radius: var(--border-radius);
-            padding: 2rem;
-            max-width: 600px;
-            width: 90%;
-            max-height: 80vh;
-            overflow-y: auto;
-        }
-
-        .profile-list {
-            display: flex;
-            flex-direction: column;
-            gap: 0.75rem;
-            margin: 1.5rem 0;
-        }
-
-        .profile-item {
-            background: var(--bg-card);
-            border: 2px solid var(--bg-secondary);
-            border-radius: 8px;
-            padding: 1rem;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .profile-item:hover {
-            border-color: var(--eucalyptus);
-            transform: translateX(4px);
-        }
-
-        .profile-item-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 0.5rem;
-        }
-
-        .profile-item-name {
-            font-weight: 600;
-            font-size: 1.1rem;
-        }
-
-        .profile-item-actions {
-            display: flex;
-            gap: 0.5rem;
-        }
-
-        .profile-action-btn {
-            background: none;
-            border: none;
-            cursor: pointer;
-            padding: 0.25rem 0.5rem;
-            border-radius: 4px;
-            transition: all 0.2s ease;
-        }
-
-        .profile-action-btn:hover {
-            background: var(--bg-secondary);
-        }
-
-        .profile-item-info {
-            font-size: 0.85rem;
-            color: var(--text-secondary);
-        }
-
-        .profile-form {
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-            margin-top: 1.5rem;
-        }
-
-        .profile-input {
-            padding: 0.75rem;
-            border: 2px solid var(--bg-secondary);
-            border-radius: 8px;
-            background: var(--bg-card);
-            color: var(--text-primary);
-            font-size: 1rem;
-        }
-
-        .profile-input:focus {
-            outline: none;
-            border-color: var(--eucalyptus);
-        }
-
-        /* App Grid */
-        .app-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-            gap: 1rem;
-            margin-bottom: 2rem;
-        }
-
-        .app-card {
-            background: var(--bg-card);
-            border-radius: var(--border-radius);
-            padding: 1.5rem;
-            box-shadow: var(--shadow-sm);
-            transition: all 0.3s ease;
-            cursor: pointer;
-            border: 2px solid transparent;
-        }
-
-        .app-card:hover {
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-md);
-        }
-
-        .app-card.selected {
-            border-color: var(--eucalyptus);
-            background: var(--bamboo);
-        }
-
-        .app-card-header {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            margin-bottom: 1rem;
-        }
-
-        .app-checkbox {
-            width: 24px;
-            height: 24px;
-            cursor: pointer;
-            accent-color: var(--moss);
-        }
-
-        .app-name {
-            font-weight: 600;
-            font-size: 1.1rem;
-            flex: 1;
-        }
-
-        .app-status {
-            font-size: 0.85rem;
-            padding: 0.25rem 0.75rem;
-            border-radius: 20px;
-            font-weight: 600;
-        }
-
-        .app-status.installed {
-            background: var(--success);
-            color: white;
-        }
-
-        .app-status.update {
-            background: var(--warning);
-            color: white;
-        }
-
-        .app-status.new {
-            background: linear-gradient(135deg, #FF6B9D 0%, #FFA06B 100%);
-            color: white;
-            animation: pulse 2s ease-in-out infinite;
-        }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.7; }
-        }
-
-        .app-description {
-            font-size: 0.9rem;
-            color: var(--text-secondary);
-            margin-bottom: 0.75rem;
-        }
-
-        .app-platforms {
-            display: flex;
-            gap: 0.5rem;
-            font-size: 0.85rem;
-        }
-
-        .platform-badge {
-            background: var(--bg-secondary);
-            padding: 0.25rem 0.5rem;
-            border-radius: 6px;
-        }
-
-        .app-settings-btn {
-            background: none;
-            border: 1px solid var(--bg-secondary);
-            padding: 0.5rem 1rem;
-            border-radius: var(--border-radius);
-            cursor: pointer;
-            margin-top: 0.75rem;
-            transition: all 0.3s ease;
-            width: 100%;
-        }
-
-        .app-settings-btn:hover {
-            background: var(--bg-primary);
-            border-color: var(--eucalyptus);
-        }
-
-        /* Action Bar */
-        .action-bar {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            background: var(--bg-card);
-            padding: 1.5rem;
-            box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.1);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            z-index: 1000;
-        }
-
-        .selection-info {
-            font-size: 1.1rem;
-            font-weight: 600;
-        }
-
-        .action-buttons {
-            display: flex;
-            gap: 1rem;
-        }
-
-        .btn {
-            padding: 1rem 2rem;
-            border: none;
-            border-radius: var(--border-radius);
-            font-size: 1rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
-
-        .btn:hover {
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-md);
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, var(--eucalyptus), var(--moss));
-            color: var(--text-primary);
-        }
-
-        .btn-secondary {
-            background: var(--bg-secondary);
-            color: var(--text-primary);
-        }
-
-        .btn-danger {
-            background: var(--error);
-            color: white;
-        }
-
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
-        /* Installation Progress Modal */
-        .modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.5);
-            z-index: 2000;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .modal.active {
-            display: flex;
-        }
-
-        .modal-content {
-            background: var(--bg-card);
-            border-radius: var(--border-radius);
-            padding: 2rem;
-            max-width: 600px;
-            width: 90%;
-            max-height: 80vh;
-            overflow-y: auto;
-            box-shadow: var(--shadow-lg);
-        }
-
-        .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 1.5rem;
-        }
-
-        .modal-title {
-            font-size: 1.5rem;
-            font-weight: 700;
-        }
-
-        .close-btn {
-            background: none;
-            border: none;
-            font-size: 1.5rem;
-            cursor: pointer;
-            color: var(--text-secondary);
-        }
-
-        .progress-container {
-            margin: 1.5rem 0;
-        }
-
-        .progress-bar {
-            width: 100%;
-            height: 30px;
-            background: var(--bg-secondary);
-            border-radius: 15px;
-            overflow: hidden;
-            margin-bottom: 0.5rem;
-        }
-
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, var(--eucalyptus), var(--moss));
-            transition: width 0.3s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--text-primary);
-            font-weight: 600;
-        }
-
-        .progress-text {
-            text-align: center;
-            color: var(--text-secondary);
-            margin-top: 0.5rem;
-        }
-
-        .installation-log {
-            background: var(--bg-primary);
-            border-radius: var(--border-radius);
-            padding: 1rem;
-            max-height: 300px;
-            overflow-y: auto;
-            font-family: 'Courier New', monospace;
-            font-size: 0.85rem;
-            margin: 1rem 0;
-        }
-
-        .log-entry {
-            padding: 0.25rem 0;
-            border-bottom: 1px solid var(--bg-secondary);
-        }
-
-        .log-entry.success {
-            color: var(--success);
-        }
-
-        .log-entry.error {
-            color: var(--error);
-        }
-
-        .log-entry.info {
-            color: var(--info);
-        }
-
-        .modal-actions {
-            display: flex;
-            gap: 1rem;
-            justify-content: flex-end;
-            margin-top: 1.5rem;
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .header h1 {
-                font-size: 2rem;
-            }
-
-            .mode-toggle {
-                flex-direction: column;
-            }
-
-            .app-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .action-bar {
-                flex-direction: column;
-                gap: 1rem;
-            }
-
-            .wizard-options {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        /* Animations */
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
-        }
-
-        .installing {
-            animation: pulse 2s ease-in-out infinite;
-        }
-        .setup-plan { background: var(--bg-card); border-radius: var(--border-radius);
-            padding: 1.5rem; box-shadow: var(--shadow-sm); margin-bottom: 2rem; }
-        .setup-plan p, .plan-step small { color: var(--text-secondary); }
-        .plan-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; }
-        .plan-tools select { background: var(--bg-primary); color: inherit; padding: .8rem;
-            border-radius: 8px; border: 1px solid var(--moss); font: inherit; max-width: 100%; }
-        #installModal .modal-content { max-width: 850px; }
-        .plan-step { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem;
-            padding: .9rem 0; border-bottom: 1px solid var(--bg-secondary); }
-        .plan-step strong { border-radius: .4rem; background: var(--bamboo); text-align: center;
-            padding: .2rem .4rem; align-self: start; font-size: .85rem; }
-        .plan-step [data-action="cannot-do"] { background: var(--blossom); }
-        .plan-step [data-action="skip"] { background: var(--bg-secondary); }
-        .plan-step [data-action="upgrade"] { background: var(--sky); }
-        .plan-step code { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
-        #planNext { margin-top: 1rem; }
-        .header-tools { display: flex; justify-content: flex-end; gap: .75rem; align-items: center; }
-        .header-tools .theme-toggle { position: static; width: 42px; height: 42px; }
-        .header::before { pointer-events: none; }
-        .paste-box { margin-top: 1.2rem; border-top: 1px solid var(--moss); padding-top: 1rem; }
-        .paste-box label { display: block; font-weight: 650; }
-        .paste-box textarea { display: block; width: 100%; background: var(--bg-primary); color: inherit;
-            border: 1px solid var(--moss); border-radius: 8px; font: 1rem monospace;
-            margin: .65rem 0; padding: .8rem; resize: vertical; }
-        .paste-box p { font-size: .9rem; margin-bottom: .7rem; }
-        #pasteError { color: var(--text-primary); font-weight: bold; }
-        .plan-step > div, #planNext { overflow-wrap: anywhere; min-width: 0; }
-        .action-bar[hidden] { display: none; }
-        @media (max-width: 600px) {
-            .header { padding: .6rem 1rem 1rem; }
-            .header h1 { font-size: 1.65rem; gap: .4rem; }
-            .header p { font-size: .95rem; }
-            .koala-icon { font-size: 2.25rem; }
-            .container { padding: 1rem 1rem 11rem; }
-            .setup-plan, .wizard-container, .expert-container, .modal-content { padding: 1rem; }
-            .setup-plan h2, .wizard-step h2 { font-size: 1.3rem; }
-            .plan-tools { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
-            .plan-tools select { grid-column: 1 / -1; width: 100%; }
-            .btn { padding: .75rem .6rem; font-size: .92rem; min-height: 44px; }
-            .action-bar { gap: .4rem; padding: .75rem; }
-            .action-buttons { gap: .4rem; }
-            .plan-step { grid-template-columns: 5.5rem minmax(0,1fr); gap: .5rem; }
-            .plan-step code { font-size: .85rem; }
-            .modal-content { max-height: 88vh; }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Koala’s Forge — App picker</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f9f8f2;--surface:#fffefa;--ink:#183a32;--sub:#546660;--green:#11644f;--line:#d9ded4;--wash:#e3f3e8;--accent:#d2f589;--warn:#fff1d5;--rust:#764211;--shadow:0 3px 0 #203d3010;color-scheme:light}
+:root.dark{--paper:#10221f;--surface:#19302c;--ink:#f1f6ed;--sub:#b3c9be;--green:#a9e6bd;--line:#3c544a;--wash:#23473a;--warn:#443322;--rust:#ffdc9f;--shadow:none;color-scheme:dark}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+h1,h2,h3,p{margin:0}button,input,textarea,select{font:inherit;color:inherit}
+button,select{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--surface);font-weight:650;font-size:14px;border-radius:11px;padding:10px 15px;min-height:44px}
+button:hover:not(:disabled),select:hover{border-color:var(--green);box-shadow:var(--shadow)}
+button:disabled{opacity:.52;cursor:default}:focus-visible{outline:3px solid #e57a33;outline-offset:3px}
+button svg,.ic{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button[aria-pressed=true]{background:var(--wash);color:var(--green);border-color:var(--green)}
+.primary{color:#fff;background:#12664f;border-color:#12664f}.primary:hover{background:#0d503f}
+.plain{border:0;background:transparent;padding-inline:5px;color:var(--green)}.square{width:44px;padding:0}
+.frame{width:min(1150px,91%);margin:auto}
+header{border-bottom:1px solid var(--line);background:var(--surface)}
+nav,.flex,.brand,.actions,.section-head,.price,.titlebar{display:flex;align-items:center}
+nav{height:76px;justify-content:space-between}.brand{font-size:21px;font-weight:800;gap:10px;letter-spacing:-.85px}
+.brand svg{width:45px;height:45px}.actions{gap:10px}
+.hero{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:215px}
+.hero h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(46px,5.3vw,76px);line-height:1.06;letter-spacing:-.052em}
+.hero em{font-weight:normal;color:var(--green)}.hero p{margin-top:14px;color:var(--sub);font-size:17px}
+.art{width:36%;max-width:390px;margin-right:4%;align-self:end}
+h2{font-size:22px;font-weight:740;letter-spacing:-.75px;line-height:1.22}
+.section-head{justify-content:space-between;gap:10px}.section-head small{color:var(--sub);font-size:14px}
+.kits{margin:14px 0 28px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.kit{border-radius:16px;font-size:16px;padding:17px;gap:13px;justify-content:flex-start;box-shadow:var(--shadow);font-weight:700}
+.kit[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--green);color:var(--ink)}
+.kit .radio{height:18px;width:18px;border:1.5px solid var(--line);border-radius:100%;margin-left:auto}
+.kit[aria-pressed=true] .radio{border:5px solid var(--green);background:var(--surface)}
+.kit .badge{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;color:#173d33}
+.badge svg{height:27px;width:27px;stroke-width:1.65}
+.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(348px,1fr);gap:24px;align-items:start}
+.panel,dialog{background:var(--surface);border:1px solid var(--line);border-radius:21px;box-shadow:var(--shadow)}
+.listhead{padding:21px 23px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.listhead h2{margin-right:auto}.search{display:flex;align-items:center;gap:7px;padding:0 12px;color:var(--sub);border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.search input{width:128px;background:none;border:0;padding:10px 0;font-size:14px;color:var(--ink)}.search:focus-within{outline:3px solid #e57a33}.search input:focus{outline:none}
+#chosen{font-size:13px;padding-inline:12px}
+.app{display:flex;align-items:center;gap:16px;position:relative;border-top:1px solid var(--line);padding:16px 23px;cursor:pointer}
+.app:last-child{border-radius:0 0 21px 21px}.app:hover{background:var(--paper)}
+.logo{display:grid;place-items:center;width:43px;height:43px;border-radius:12px;font-weight:800;font-size:18px;letter-spacing:-.8px;flex:none}
+.logo svg{height:31px;width:31px}.details{flex:1;min-width:0}
+.details b{font-size:16px;letter-spacing:-.25px}.details p{font-size:13px;color:var(--sub);margin-top:2px}
+.size{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--sub)}
+input[type=checkbox]{appearance:none;cursor:pointer;flex:none;width:23px;height:23px;border:1.5px solid var(--line);border-radius:7px;margin:0;background:var(--paper);display:grid;place-items:center}
+input:checked{background:#12664f;border-color:#12664f}
+input:checked:before{content:"";display:block;transform:translateY(-1px) rotate(45deg);width:5px;height:10px;border:solid white;border-width:0 2px 2px 0}
+.summary{padding:23px;position:sticky;top:16px;min-width:0}
+.tabs{display:flex;gap:3px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:4px;margin:18px 0}
+.tabs button{border-radius:8px;min-height:38px;padding:7px 4px;gap:6px;flex:1;white-space:nowrap;border:1px solid transparent;background:none;font-size:13px}
+.tabs button[aria-pressed=true]{background:var(--surface);border:1px solid var(--line);box-shadow:0 1px 4px #143b2910}
+.tabs svg{width:16px;height:16px}
+.price{justify-content:space-between;gap:12px}.price strong{font-size:26px;font-weight:750;letter-spacing:-1px}
+.price small,.note{font-size:13px;color:var(--sub)}.price>div{display:grid}.price>div:last-child{text-align:right}
+hr{height:1px;background:var(--line);border:0;margin:17px 0}
+h3{font-size:16px;letter-spacing:-.25px}.terminal{position:relative;background:#132f29;color:#e5f8ed;border-radius:13px;margin:11px 0;padding:16px 54px 16px 15px;min-height:67px}
+code{font:13px/1.65 ui-monospace,'SFMono-Regular',Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+.terminal code::before{content:attr(data-symbol);color:var(--accent);user-select:none}
+.terminal button{position:absolute;right:8px;top:8px;color:#fcfffa;background:#ffffff12;border:1px solid #ffffff30;border-radius:9px;width:36px;min-height:36px}
+.warning{padding:12px;display:flex;gap:9px;align-items:start;background:var(--warn);color:var(--rust);font-size:13px;border-radius:11px;margin-top:14px}
+.wide{width:100%;margin-top:14px}.note{margin-top:7px}.foot{color:var(--sub);font-size:13px;text-align:center;padding:34px 0}
+dialog{width:min(720px,94%);max-height:87dvh;padding:23px;color:inherit}dialog::backdrop{background:#0e2321a6}
+.titlebar{justify-content:space-between;gap:10px;margin-bottom:10px}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;color:var(--green)}
+details p{font-size:14px;padding:5px 17px 2px;color:var(--sub)}
+textarea{display:block;margin:15px 0;width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:16px;background:var(--paper)}
+#notice{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--surface);border-radius:12px;padding:12px 17px;z-index:8;max-width:92%;width:max-content}
+#notice:empty,.dock,[hidden]{display:none!important}
+#planText{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.risk{color:var(--rust);background:var(--warn);padding:12px;border-radius:10px;margin-top:10px}
+@media(max-width:960px){.layout{grid-template-columns:minmax(0,1fr) 340px;gap:14px}.kit{padding:12px;gap:8px;font-size:14px}.kit .badge{width:36px;height:36px}.frame{width:94%}.app{gap:10px;padding:14px}.summary{padding:16px}.listhead{gap:8px;padding:14px}.listhead .search{order:3;width:100%}.search input{flex:1}}
+@media(max-width:780px){
+.frame{width:calc(100% - 32px)}.layout{display:flex;flex-direction:column}.apps,.summary{width:100%}.summary{position:static;scroll-margin-top:10px}.kits{grid-template-columns:1fr 1fr;gap:9px;margin:11px 0 22px}.kit{min-height:60px;padding:10px;gap:8px;border-radius:13px}.kit .radio{width:15px;height:15px;flex:none}.kit[aria-pressed=true] .radio{border-width:4px}
+nav{height:63px}.brand{font-size:17px;gap:5px}.brand svg{width:34px;height:34px}.actions{gap:6px}.actions button{padding:8px 10px}.actions .square{width:39px}
+.actions .optional,.section-head small{display:none}.hero{min-height:160px}.hero h1{font-size:clamp(36px,8.6vw,48px)}.hero p{font-size:14px;max-width:265px;margin-top:9px}.hero>div{width:61%}.art{width:43%;position:absolute;right:-6px;align-self:center;margin:0}
+h2{font-size:19px}.listhead{padding:13px 15px;gap:9px}.listhead h2{font-size:19px}
+.app{gap:12px;padding:14px}.app .logo{width:37px;height:37px;font-size:15px}.logo svg{width:27px;height:27px}.details p{font-size:12.5px;line-height:1.4}.details b{font-size:15px}.app .size{font-size:11px;position:absolute;right:52px;top:16px}.details b{display:block;padding-right:62px}.app input{width:24px;height:24px}
+.dock:not([hidden]){position:fixed;bottom:0;left:0;right:0;background:var(--surface);display:flex!important;align-items:center;justify-content:space-between;gap:8px;padding:13px 16px calc(13px + env(safe-area-inset-bottom));border-top:1px solid var(--line);box-shadow:0 -5px 20px #12281308}
+.dock b,.dock small{display:block}.dock small{font-size:12px;color:var(--sub)}.dock button{padding:12px 17px}.foot{padding-bottom:112px}
+#notice{bottom:92px}dialog{padding:17px}.app,.btn,input,button{scroll-margin-bottom:100px}.summary{margin-top:8px}
+}
+@media(max-width:410px){.kit .badge{width:31px;height:32px}.badge svg{width:23px;height:23px}.kit{font-size:13px;gap:6px}.hero h1{font-size:36px}.hero p{max-width:190px}.hero{min-height:162px}.actions .optional{display:none}}
+@media(max-width:365px){.kit .radio{display:none}.actions button{padding:7px}.brand{font-size:16px}.hero h1{font-size:32px}.art{width:39%}.actions .sharetext{display:none}}
+</style>
 </head>
 <body>
-    <!-- Header -->
-    <div class="header">
-        <div class="header-tools">
-            <button class="profile-btn" onclick="openProfileModal()" title="Manage profiles">
-                📁 Profiles
-            </button>
-            <button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark mode">
-                <span class="theme-icon">🌙</span>
-            </button>
-        </div>
-        <h1>
-            <span class="koala-icon">🐨</span>
-            Koala's Forge
-        </h1>
-        <p>See what would change on this computer. Apply the plan in your terminal.</p>
-    </div>
-
-    <!-- Mode Toggle -->
-    <div class="container">
-        <section class="setup-plan">
-            <h2>Plan a new computer</h2>
-            <p>Choose a starter setup or open a JSON profile from <code>koala capture</code>.</p>
-            <div class="plan-tools">
-                <select aria-label="Starter profile" id="starter">
-                    <option value="web-developer">Web developer</option>
-                    <option value="python-and-data">Python and data</option>
-                    <option value="video-and-streaming">Video and streaming</option>
-                    <option value="family-laptop">Family laptop</option>
-                </select>
-                <button class="btn btn-primary" id="reviewPlan">Review plan</button>
-                <button class="btn btn-secondary" id="openProfile">Open profile</button>
-                <input type="file" accept=".json" id="profileFile" hidden>
-            </div>
-            <div class="paste-box">
-                <label for="captureText">Paste a capture</label>
-                <textarea id="captureText" rows="3" autocomplete="off" autocorrect="off"
-                    autocapitalize="off" spellcheck="false" aria-describedby="pasteHint"
-                    placeholder='{"version":1,"packages":["git","jq"]}'></textarea>
-                <p id="pasteHint">Checked on this page only. Reload to refresh the computer’s package list.</p>
-                <p id="pasteError" role="alert"></p>
-                <button class="btn btn-primary" id="reviewPaste">Preview capture</button>
-            </div>
-        </section>
-        <div class="mode-toggle">
-            <button class="mode-btn active" onclick="switchMode('wizard')">
-                🧙 Wizard Mode
-            </button>
-            <button class="mode-btn" onclick="switchMode('expert')">
-                🔧 Expert Mode
-            </button>
-        </div>
-
-        <!-- Wizard Mode -->
-        <div id="wizardContainer" class="wizard-container">
-            <!-- Step 1: What do you want to do? -->
-            <div class="wizard-step active" id="wizardStep1">
-                <h2>What brings you here today?</h2>
-                <p style="color: var(--text-secondary); margin-bottom: 2rem;">Select all that apply - we'll recommend the perfect setup!</p>
-
-                <div class="wizard-options">
-                    <div class="wizard-option" data-purpose="development">
-                        <div class="wizard-option-icon">💻</div>
-                        <div class="wizard-option-title">Development</div>
-                        <div class="wizard-option-desc">Code, build, deploy</div>
-                    </div>
-                    <div class="wizard-option" data-purpose="ai">
-                        <div class="wizard-option-icon">🤖</div>
-                        <div class="wizard-option-title">AI & ML</div>
-                        <div class="wizard-option-desc">Local models, training</div>
-                    </div>
-                    <div class="wizard-option" data-purpose="creative">
-                        <div class="wizard-option-icon">🎨</div>
-                        <div class="wizard-option-title">Creative Work</div>
-                        <div class="wizard-option-desc">Design, video, audio</div>
-                    </div>
-                    <div class="wizard-option" data-purpose="gaming">
-                        <div class="wizard-option-icon">🎮</div>
-                        <div class="wizard-option-title">Gaming</div>
-                        <div class="wizard-option-desc">Play and stream</div>
-                    </div>
-                    <div class="wizard-option" data-purpose="productivity">
-                        <div class="wizard-option-icon">📊</div>
-                        <div class="wizard-option-title">Productivity</div>
-                        <div class="wizard-option-desc">Work smarter</div>
-                    </div>
-                    <div class="wizard-option" data-purpose="security">
-                        <div class="wizard-option-icon">🔒</div>
-                        <div class="wizard-option-title">Security</div>
-                        <div class="wizard-option-desc">Privacy & protection</div>
-                    </div>
-                </div>
-
-                <div class="wizard-navigation">
-                    <button class="btn btn-secondary" onclick="switchMode('expert')">Skip Wizard</button>
-                    <button class="btn btn-primary" onclick="wizardNext()">Next →</button>
-                </div>
-            </div>
-
-            <!-- Step 2: Review & Customize -->
-            <div class="wizard-step" id="wizardStep2">
-                <h2>Perfect! Here's what we recommend:</h2>
-                <p style="color: var(--text-secondary); margin-bottom: 2rem;">We've selected apps based on your needs. Feel free to customize!</p>
-
-                <div id="wizardRecommendations"></div>
-
-                <div class="wizard-navigation">
-                    <button class="btn btn-secondary" onclick="wizardPrev()">← Back</button>
-                    <button class="btn btn-primary" onclick="startInstallation()">Preview Selected Apps</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Expert Mode -->
-        <div id="expertContainer" class="expert-container">
-            <!-- Preset Packs -->
-            <div class="preset-packs">
-                <h2>🎯 Quick Start Packs</h2>
-                <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">Select one or more preset packs to get started quickly. You can customize after!</p>
-
-                <div class="preset-grid">
-                    <div class="preset-pack" data-preset="ai-developer">
-                        <div class="preset-pack-header">
-                            <div class="preset-pack-icon">🤖</div>
-                            <div class="preset-pack-title">AI Developer</div>
-                        </div>
-                        <div class="preset-pack-apps">Ollama, Python, Jupyter, ComfyUI, LM Studio, CUDA toolkit</div>
-                        <div class="preset-pack-count">12 apps</div>
-                    </div>
-
-                    <div class="preset-pack" data-preset="full-stack">
-                        <div class="preset-pack-header">
-                            <div class="preset-pack-icon">💻</div>
-                            <div class="preset-pack-title">Full Stack Developer</div>
-                        </div>
-                        <div class="preset-pack-apps">VS Code, Git, Docker, Node, Python, PostgreSQL, Redis</div>
-                        <div class="preset-pack-count">20 apps</div>
-                    </div>
-
-                    <div class="preset-pack" data-preset="creative">
-                        <div class="preset-pack-header">
-                            <div class="preset-pack-icon">🎨</div>
-                            <div class="preset-pack-title">Creative Suite</div>
-                        </div>
-                        <div class="preset-pack-apps">Blender, GIMP, Inkscape, DaVinci Resolve, Audacity, OBS</div>
-                        <div class="preset-pack-count">15 apps</div>
-                    </div>
-
-                    <div class="preset-pack" data-preset="gaming">
-                        <div class="preset-pack-header">
-                            <div class="preset-pack-icon">🎮</div>
-                            <div class="preset-pack-title">Gaming Setup</div>
-                        </div>
-                        <div class="preset-pack-apps">Steam, Discord, OBS Studio, Epic Games Launcher</div>
-                        <div class="preset-pack-count">8 apps</div>
-                    </div>
-
-                    <div class="preset-pack" data-preset="security">
-                        <div class="preset-pack-header">
-                            <div class="preset-pack-icon">🔒</div>
-                            <div class="preset-pack-title">Security & Privacy</div>
-                        </div>
-                        <div class="preset-pack-apps">Bitwarden, NordVPN, Wireshark, ProtonVPN, Tor Browser</div>
-                        <div class="preset-pack-count">10 apps</div>
-                    </div>
-
-                    <div class="preset-pack" data-preset="data-science">
-                        <div class="preset-pack-header">
-                            <div class="preset-pack-icon">📊</div>
-                            <div class="preset-pack-title">Data Science</div>
-                        </div>
-                        <div class="preset-pack-apps">Python, R, Jupyter, Tableau, pandas, NumPy, scikit-learn</div>
-                        <div class="preset-pack-count">18 apps</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Search & Browse -->
-            <div class="search-section">
-                <input type="text" class="search-bar" placeholder="🔍 Search for apps..." id="searchBar" oninput="filterApps()">
-            </div>
-
-            <!-- Smart Recommendations -->
-            <div class="recommendations-section" id="recommendationsSection">
-                <div class="recommendations-header">
-                    <span style="font-size: 1.5rem;">💡</span>
-                    <div class="recommendations-title">Recommended for You</div>
-                </div>
-                <div class="recommendations-subtitle">Based on your current selection, you might also want:</div>
-                <div class="recommendations-grid" id="recommendationsGrid">
-                    <!-- Recommendations will be dynamically loaded here -->
-                </div>
-            </div>
-
-            <!-- Category Tabs -->
-            <div class="category-tabs">
-                <button class="category-tab active" data-category="all" onclick="filterCategory('all')">All Apps</button>
-                <button class="category-tab" data-category="ai_local" onclick="filterCategory('ai_local')">🤖 AI & ML</button>
-                <button class="category-tab" data-category="development_core" onclick="filterCategory('development_core')">💻 Development</button>
-                <button class="category-tab" data-category="creative" onclick="filterCategory('creative')">🎨 Creative</button>
-                <button class="category-tab" data-category="productivity" onclick="filterCategory('productivity')">📊 Productivity</button>
-                <button class="category-tab" data-category="gaming" onclick="filterCategory('gaming')">🎮 Gaming</button>
-                <button class="category-tab" data-category="security" onclick="filterCategory('security')">🔒 Security</button>
-                <button class="category-tab" data-category="databases" onclick="filterCategory('databases')">🗄️ Databases</button>
-                <button class="category-tab" data-category="browsers" onclick="filterCategory('browsers')">🌐 Browsers</button>
-            </div>
-
-            <!-- App Grid -->
-            <div class="app-grid" id="appGrid">
-                <!-- Apps will be dynamically loaded here -->
-            </div>
-        </div>
-    </div>
-
-    <!-- Action Bar -->
-    <div class="action-bar" hidden>
-        <div class="selection-info">
-            <div style="margin-bottom: 0.5rem;">
-                <span id="selectedCount">0</span> apps selected
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.9rem;">
-                <div id="diskSpaceInfo" style="padding: 0.5rem; background: var(--bamboo); border-radius: 6px; display: none;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="color: var(--text-secondary);">💾 Disk space needed:</span>
-                        <strong id="totalDiskSpace">0 MB</strong>
-                    </div>
-                    <div style="margin-top: 0.25rem; font-size: 0.85rem; color: var(--text-secondary);" id="diskWarning"></div>
-                </div>
-            </div>
-        </div>
-        <div class="action-buttons">
-            <button class="btn btn-secondary" onclick="clearSelection()">Clear All</button>
-            <button class="btn btn-secondary" onclick="exportConfig()">Export Config</button>
-            <button class="btn btn-primary" id="installBtn" onclick="startInstallation()" disabled>
-                Preview Selected Apps
-            </button>
-        </div>
-    </div>
-
-    <!-- Installation Progress Modal -->
-    <div class="modal" id="installModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title">Setup plan</h2>
-                <button class="close-btn" onclick="closeInstallModal()">×</button>
-            </div>
-
-            <p id="planStatus" role="status"></p>
-            <div id="installLog"></div>
-            <div id="planNext" hidden>
-                <button class="btn btn-primary" id="savePlan">Save plan</button>
-                <p>From the repository, run <code>./koala apply path/to/plan.json</code> with the saved file.
-                Review the commands and confirm once.</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- Profile Management Modal -->
-    <div class="profile-modal" id="profileModal">
-        <div class="profile-modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title">📁 Manage Profiles</h2>
-                <button class="close-btn" onclick="closeProfileModal()">×</button>
-            </div>
-
-            <p style="color: var(--text-secondary); margin-bottom: 1rem;">
-                Save your app selections as profiles for quick setup on new machines.
-            </p>
-
-            <div class="profile-list" id="profileList">
-                <!-- Profiles will be dynamically loaded here -->
-            </div>
-
-            <div class="profile-form">
-                <h3>Save Current Selection</h3>
-                <input type="text" class="profile-input" id="profileName" placeholder="Profile name (e.g., Work Setup, Gaming Rig)">
-                <textarea class="profile-input" id="profileDescription" placeholder="Description (optional)" rows="3"></textarea>
-                <button class="btn profile-btn" onclick="saveProfile()" style="width: 100%;">
-                    💾 Save Profile
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <script id="planData" type="application/json"><!--PLAN_DATA--></script>
-    <script>
-        // Global state
-        let selectedApps = new Set();
-        let selectedPresets = new Set();
-        let wizardSelections = new Set();
-        let currentCategory = 'all';
-        let profiles = []; // Saved profiles
-
-        // Sample app data - This will be loaded from the server
-        const appDatabase = {
-            ai_local: [
-                { id: 'ollama', name: 'Ollama', description: 'Run local LLMs with GPU acceleration', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 150, dateAdded: '2024-11-15' },
-                { id: 'lm-studio', name: 'LM Studio', description: 'GUI for local LLMs - supports GGUF models', platforms: ['mac', 'windows'], installed: false, hasUpdate: false, size: 250, dateAdded: '2024-10-20' },
-                { id: 'gpt4all', name: 'GPT4All', description: 'Privacy-focused local LLM', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 180, dateAdded: '2024-09-10' },
-                { id: 'jan', name: 'Jan', description: 'Open-source ChatGPT alternative', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 120, dateAdded: '2024-12-28' },
-            ],
-            development_core: [
-                { id: 'git', name: 'Git', description: 'Version control system', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 50, dateAdded: '2024-08-01' },
-                { id: 'python', name: 'Python 3.11', description: 'Popular programming language', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 100, dateAdded: '2024-08-01' },
-                { id: 'node', name: 'Node.js', description: 'JavaScript runtime', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 80, dateAdded: '2024-08-01' },
-                { id: 'docker', name: 'Docker', description: 'Container platform', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 500, dateAdded: '2024-08-01' },
-                { id: 'vscode', name: 'Visual Studio Code', description: 'Popular code editor', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 200, dateAdded: '2024-08-01' },
-                { id: 'cursor', name: 'Cursor', description: 'AI-powered code editor', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 220, dateAdded: '2024-12-20' },
-            ],
-            creative: [
-                { id: 'blender', name: 'Blender', description: '3D creation suite', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 350, dateAdded: '2024-08-01' },
-                { id: 'gimp', name: 'GIMP', description: 'Image editor', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 150, dateAdded: '2024-08-01' },
-                { id: 'inkscape', name: 'Inkscape', description: 'Vector graphics editor', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 120, dateAdded: '2024-08-01' },
-                { id: 'davinci', name: 'DaVinci Resolve', description: 'Professional video editor', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 2500, dateAdded: '2024-08-01' },
-                { id: 'obs', name: 'OBS Studio', description: 'Streaming and recording', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 180, dateAdded: '2024-08-01' },
-            ],
-            gaming: [
-                { id: 'steam', name: 'Steam', description: 'Gaming platform', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 1000, dateAdded: '2024-08-01' },
-                { id: 'discord', name: 'Discord', description: 'Voice and chat for gamers', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 90, dateAdded: '2024-08-01' },
-            ],
-            productivity: [
-                { id: 'obsidian', name: 'Obsidian', description: 'Knowledge base and notes', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 70, dateAdded: '2024-08-01' },
-                { id: 'notion', name: 'Notion', description: 'All-in-one workspace', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 80, dateAdded: '2024-08-01' },
-                { id: 'rectangle', name: 'Rectangle', description: 'Window management', platforms: ['mac'], installed: false, hasUpdate: false, size: 10, dateAdded: '2024-08-01' },
-                { id: 'raycast', name: 'Raycast', description: 'Spotlight replacement with AI', platforms: ['mac'], installed: false, hasUpdate: false, size: 50, dateAdded: '2024-12-15' },
-            ],
-            security: [
-                { id: 'bitwarden', name: 'Bitwarden', description: 'Password manager', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 100, dateAdded: '2024-08-01' },
-                { id: '1password', name: '1Password', description: 'Password manager', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 120, dateAdded: '2024-08-01' },
-                { id: 'nordvpn', name: 'NordVPN', description: 'VPN service', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 90, dateAdded: '2024-08-01' },
-                { id: 'wireshark', name: 'Wireshark', description: 'Network analyzer', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 150, dateAdded: '2024-08-01' },
-            ],
-            databases: [
-                { id: 'postgresql', name: 'PostgreSQL', description: 'Powerful relational database', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 200, dateAdded: '2024-08-01' },
-                { id: 'mysql', name: 'MySQL', description: 'Popular database', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 180, dateAdded: '2024-08-01' },
-                { id: 'redis', name: 'Redis', description: 'In-memory data store', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 40, dateAdded: '2024-08-01' },
-            ],
-            browsers: [
-                { id: 'chrome', name: 'Google Chrome', description: 'Popular web browser', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 250, dateAdded: '2024-08-01' },
-                { id: 'firefox', name: 'Firefox', description: 'Privacy-focused browser', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 200, dateAdded: '2024-08-01' },
-                { id: 'brave', name: 'Brave', description: 'Privacy-first browser', platforms: ['mac', 'linux', 'windows'], installed: false, hasUpdate: false, size: 220, dateAdded: '2024-08-01' },
-                { id: 'arc', name: 'Arc', description: 'Modern browser', platforms: ['mac'], installed: false, hasUpdate: false, size: 180, dateAdded: '2024-12-10' },
-            ],
-        };
-
-        // Preset definitions
-        const presets = {
-            'ai-developer': ['ollama', 'lm-studio', 'python', 'git', 'vscode', 'cursor', 'docker'],
-            'full-stack': ['git', 'python', 'node', 'docker', 'vscode', 'postgresql', 'redis'],
-            'creative': ['blender', 'gimp', 'inkscape', 'davinci', 'obs'],
-            'gaming': ['steam', 'discord', 'obs'],
-            'security': ['bitwarden', 'nordvpn', 'wireshark'],
-            'data-science': ['python', 'git', 'vscode', 'postgresql'],
-        };
-
-        // Smart Recommendations Engine
-        const recommendationRules = {
-            // Complementary apps - apps that work well together
-            complementary: {
-                'docker': ['vscode', 'git', 'node', 'python'],
-                'git': ['vscode', 'cursor', 'github-desktop'],
-                'python': ['vscode', 'cursor', 'git', 'docker'],
-                'node': ['vscode', 'git', 'docker', 'postgresql'],
-                'vscode': ['git', 'docker', 'python', 'node'],
-                'cursor': ['git', 'docker', 'python', 'node'],
-                'postgresql': ['docker', 'node', 'python'],
-                'redis': ['docker', 'node', 'python'],
-                'mysql': ['docker', 'node', 'python'],
-                'ollama': ['lm-studio', 'python', 'cursor', 'vscode'],
-                'lm-studio': ['ollama', 'python', 'cursor'],
-                'blender': ['gimp', 'inkscape', 'obs'],
-                'gimp': ['blender', 'inkscape'],
-                'obs': ['discord', 'steam'],
-                'steam': ['discord'],
-                'discord': ['steam', 'obs'],
-            },
-
-            // Dependency suggestions - missing dependencies
-            dependencies: {
-                'docker': { requires: [], suggests: ['git'] },
-                'node': { requires: [], suggests: ['git', 'vscode'] },
-                'python': { requires: [], suggests: ['git', 'vscode'] },
-                'postgresql': { requires: [], suggests: ['docker'] },
-                'redis': { requires: [], suggests: ['docker'] },
-                'mysql': { requires: [], suggests: ['docker'] },
-            },
-
-            // Workflow patterns - common use case combinations
-            workflows: {
-                'web-development': {
-                    apps: ['git', 'node', 'vscode', 'docker', 'postgresql'],
-                    keywords: ['git', 'node', 'vscode']
-                },
-                'ai-development': {
-                    apps: ['python', 'git', 'cursor', 'ollama', 'docker'],
-                    keywords: ['ollama', 'lm-studio', 'python', 'cursor']
-                },
-                'content-creation': {
-                    apps: ['blender', 'gimp', 'davinci', 'obs'],
-                    keywords: ['blender', 'gimp', 'davinci', 'obs']
-                },
-                'gaming': {
-                    apps: ['steam', 'discord', 'obs'],
-                    keywords: ['steam', 'discord']
-                },
-                'data-science': {
-                    apps: ['python', 'git', 'vscode', 'postgresql', 'docker'],
-                    keywords: ['python', 'postgresql', 'redis']
-                }
-            }
-        };
-
-        // Generate smart recommendations based on current selection
-        function generateRecommendations() {
-            const recommendations = new Map(); // appId -> score
-            const selectedArray = Array.from(selectedApps);
-
-            if (selectedArray.length === 0) return [];
-
-            // 1. Complementary app recommendations
-            selectedArray.forEach(appId => {
-                const complements = recommendationRules.complementary[appId] || [];
-                complements.forEach(complementId => {
-                    if (!selectedApps.has(complementId)) {
-                        recommendations.set(complementId, (recommendations.get(complementId) || 0) + 3);
-                    }
-                });
-            });
-
-            // 2. Dependency suggestions
-            selectedArray.forEach(appId => {
-                const deps = recommendationRules.dependencies[appId];
-                if (deps) {
-                    deps.suggests?.forEach(suggestedId => {
-                        if (!selectedApps.has(suggestedId)) {
-                            recommendations.set(suggestedId, (recommendations.get(suggestedId) || 0) + 5);
-                        }
-                    });
-                }
-            });
-
-            // 3. Workflow pattern matching
-            Object.entries(recommendationRules.workflows).forEach(([workflow, data]) => {
-                const matchCount = data.keywords.filter(k => selectedApps.has(k)).length;
-                if (matchCount >= 2) { // At least 2 apps from workflow
-                    data.apps.forEach(appId => {
-                        if (!selectedApps.has(appId)) {
-                            recommendations.set(appId, (recommendations.get(appId) || 0) + matchCount * 2);
-                        }
-                    });
-                }
-            });
-
-            // 4. Convert to sorted array with app details
-            const recommendedApps = Array.from(recommendations.entries())
-                .sort((a, b) => b[1] - a[1]) // Sort by score descending
-                .slice(0, 6) // Top 6 recommendations
-                .map(([appId, score]) => {
-                    const app = findAppById(appId);
-                    return app ? { ...app, score } : null;
-                })
-                .filter(app => app !== null);
-
-            return recommendedApps;
-        }
-
-        // Theme Management
-        function toggleTheme() {
-            const html = document.documentElement;
-            const currentTheme = html.getAttribute('data-theme');
-            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-
-            html.setAttribute('data-theme', newTheme);
-            localStorage.setItem('theme', newTheme);
-
-            // Update icon
-            const themeIcon = document.querySelector('.theme-icon');
-            themeIcon.textContent = newTheme === 'dark' ? '☀️' : '🌙';
-        }
-
-        function initTheme() {
-            // Check for saved theme preference or default to 'light'
-            const savedTheme = localStorage.getItem('theme');
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            const theme = savedTheme || (prefersDark ? 'dark' : 'light');
-
-            document.documentElement.setAttribute('data-theme', theme);
-
-            // Update icon
-            const themeIcon = document.querySelector('.theme-icon');
-            if (themeIcon) {
-                themeIcon.textContent = theme === 'dark' ? '☀️' : '🌙';
-            }
-        }
-
-        // Profile Management
-        function loadProfiles() {
-            const savedProfiles = localStorage.getItem('koalaProfiles');
-            if (savedProfiles) {
-                profiles = JSON.parse(savedProfiles);
-            }
-        }
-
-        function saveProfilesToStorage() {
-            localStorage.setItem('koalaProfiles', JSON.stringify(profiles));
-        }
-
-        function openProfileModal() {
-            const modal = document.getElementById('profileModal');
-            modal.classList.add('visible');
-            renderProfiles();
-        }
-
-        function closeProfileModal() {
-            const modal = document.getElementById('profileModal');
-            modal.classList.remove('visible');
-        }
-
-        function renderProfiles() {
-            const profileList = document.getElementById('profileList');
-
-            if (profiles.length === 0) {
-                profileList.innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 2rem;">No saved profiles yet. Save your first profile below!</p>';
-                return;
-            }
-
-            const escapeText = value => {
-                const el = document.createElement('span');
-                el.textContent = String(value);
-                return el.innerHTML;
-            };
-            profileList.innerHTML = profiles.map((profile, index) => `
-                <div class="profile-item">
-                    <div class="profile-item-header">
-                        <div class="profile-item-name">${escapeText(profile.name)}</div>
-                        <div class="profile-item-actions">
-                            <button class="profile-action-btn" onclick="loadProfile(${index})" title="Load profile">
-                                📂 Load
-                            </button>
-                            <button class="profile-action-btn" onclick="exportProfile(${index})" title="Export profile">
-                                📤 Export
-                            </button>
-                            <button class="profile-action-btn" onclick="deleteProfile(${index})" title="Delete profile">
-                                🗑️
-                            </button>
-                        </div>
-                    </div>
-                    <div class="profile-item-info">
-                        ${escapeText(profile.description || 'No description')}
-                        <br>
-                        <strong>${profile.apps.length} apps</strong> •
-                        Created ${new Date(profile.created).toLocaleDateString()}
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        function saveProfile() {
-            const nameInput = document.getElementById('profileName');
-            const descInput = document.getElementById('profileDescription');
-
-            const name = nameInput.value.trim();
-            if (!name) {
-                alert('Please enter a profile name');
-                return;
-            }
-
-            if (selectedApps.size === 0) {
-                alert('Please select at least one app before saving a profile');
-                return;
-            }
-
-            const profile = {
-                name: name,
-                description: descInput.value.trim(),
-                apps: Array.from(selectedApps),
-                presets: Array.from(selectedPresets),
-                created: new Date().toISOString(),
-                updated: new Date().toISOString()
-            };
-
-            profiles.push(profile);
-            saveProfilesToStorage();
-
-            // Clear inputs
-            nameInput.value = '';
-            descInput.value = '';
-
-            // Re-render
-            renderProfiles();
-
-            alert(`Profile "${name}" saved successfully!`);
-        }
-
-        function loadProfile(index) {
-            const profile = profiles[index];
-
-            // Clear current selection
-            selectedApps.clear();
-            selectedPresets.clear();
-
-            // Load profile apps
-            profile.apps.forEach(appId => selectedApps.add(appId));
-            profile.presets.forEach(presetId => selectedPresets.add(presetId));
-
-            // Update UI
-            updateAppGrid();
-            updateSelectionCount();
-
-            closeProfileModal();
-            alert(`Profile "${profile.name}" loaded! (${profile.apps.length} apps selected)`);
-        }
-
-        function exportProfile(index) {
-            const profile = profiles[index];
-            const dataStr = JSON.stringify(profile, null, 2);
-            const dataBlob = new Blob([dataStr], {type: 'application/json'});
-
-            const url = URL.createObjectURL(dataBlob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `koala-profile-${profile.name.replace(/\s+/g, '-').toLowerCase()}.json`;
-            link.click();
-            URL.revokeObjectURL(url);
-
-            alert(`Profile "${profile.name}" exported!`);
-        }
-
-        function deleteProfile(index) {
-            const profile = profiles[index];
-            if (confirm(`Delete profile "${profile.name}"?`)) {
-                profiles.splice(index, 1);
-                saveProfilesToStorage();
-                renderProfiles();
-            }
-        }
-
-        function importProfile() {
-            // TODO: Implement profile import from file
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = '.json';
-            input.onchange = (e) => {
-                const file = e.target.files[0];
-                const reader = new FileReader();
-                reader.onload = (event) => {
-                    try {
-                        const profile = JSON.parse(event.target.result);
-                        if (typeof profile.name !== 'string' || !Array.isArray(profile.apps) ||
-                            !profile.apps.every(id => typeof id === 'string' && findAppById(id))) {
-                            throw new Error('Invalid profile');
-                        }
-                        profiles.push(profile);
-                        saveProfilesToStorage();
-                        renderProfiles();
-                        alert(`Profile "${profile.name}" imported successfully!`);
-                    } catch (err) {
-                        alert('Invalid profile file');
-                    }
-                };
-                reader.readAsText(file);
-            };
-            input.click();
-        }
-
-        // Initialize on page load
-        document.addEventListener('DOMContentLoaded', () => {
-            initTheme();
-            loadProfiles();
-            loadApps();
-            setupEventListeners();
-        });
-
-        function setupEventListeners() {
-            // Wizard option selection
-            document.querySelectorAll('.wizard-option').forEach(option => {
-                option.addEventListener('click', function() {
-                    this.classList.toggle('selected');
-                    const purpose = this.dataset.purpose;
-                    if (wizardSelections.has(purpose)) {
-                        wizardSelections.delete(purpose);
-                    } else {
-                        wizardSelections.add(purpose);
-                    }
-                });
-            });
-
-            // Preset pack selection
-            document.querySelectorAll('.preset-pack').forEach(pack => {
-                pack.addEventListener('click', function() {
-                    const presetId = this.dataset.preset;
-                    this.classList.toggle('selected');
-
-                    if (selectedPresets.has(presetId)) {
-                        selectedPresets.delete(presetId);
-                        // Deselect apps from this preset
-                        presets[presetId].forEach(appId => {
-                            selectedApps.delete(appId);
-                        });
-                    } else {
-                        selectedPresets.add(presetId);
-                        // Select apps from this preset
-                        presets[presetId].forEach(appId => {
-                            selectedApps.add(appId);
-                        });
-                    }
-
-                    updateAppGrid();
-                    updateSelectionCount();
-                });
-            });
-        }
-
-        function switchMode(mode) {
-            const wizardContainer = document.getElementById('wizardContainer');
-            const expertContainer = document.getElementById('expertContainer');
-            const modeBtns = document.querySelectorAll('.mode-btn');
-
-            modeBtns.forEach(btn => btn.classList.remove('active'));
-
-            if (mode === 'wizard') {
-                wizardContainer.style.display = 'block';
-                expertContainer.classList.remove('active');
-                modeBtns[0].classList.add('active');
-            } else {
-                wizardContainer.style.display = 'none';
-                expertContainer.classList.add('active');
-                modeBtns[1].classList.add('active');
-            }
-        }
-
-        function wizardNext() {
-            const step1 = document.getElementById('wizardStep1');
-            const step2 = document.getElementById('wizardStep2');
-
-            step1.classList.remove('active');
-            step2.classList.add('active');
-
-            // Generate recommendations based on wizard selections
-            generateWizardRecommendations();
-        }
-
-        function wizardPrev() {
-            const step1 = document.getElementById('wizardStep1');
-            const step2 = document.getElementById('wizardStep2');
-
-            step2.classList.remove('active');
-            step1.classList.add('active');
-        }
-
-        function generateWizardRecommendations() {
-            const recommendations = document.getElementById('wizardRecommendations');
-            recommendations.innerHTML = '';
-
-            // Map wizard selections to presets
-            const purposeToPreset = {
-                'development': 'full-stack',
-                'ai': 'ai-developer',
-                'creative': 'creative',
-                'gaming': 'gaming',
-                'productivity': 'productivity',
-                'security': 'security',
-            };
-
-            wizardSelections.forEach(purpose => {
-                const presetId = purposeToPreset[purpose];
-                if (presetId && presets[presetId]) {
-                    presets[presetId].forEach(appId => selectedApps.add(appId));
-                }
-            });
-
-            // Display selected apps
-            const selectedAppsList = Array.from(selectedApps).map(appId => {
-                const app = findAppById(appId);
-                return app ? `<div style="padding: 0.5rem; background: var(--bg-primary); margin: 0.5rem 0; border-radius: 8px;">${app.name}</div>` : '';
-            }).join('');
-
-            recommendations.innerHTML = `
-                <div style="background: var(--bamboo); padding: 1.5rem; border-radius: var(--border-radius); margin-bottom: 1rem;">
-                    <h3 style="margin-bottom: 1rem;">📦 ${selectedApps.size} apps selected for you:</h3>
-                    ${selectedAppsList}
-                </div>
-                <p style="color: var(--text-secondary);">You can customize this selection or switch to Expert Mode for full control.</p>
-            `;
-
-            updateSelectionCount();
-        }
-
-        function findAppById(appId) {
-            for (const category in appDatabase) {
-                const app = appDatabase[category].find(a => a.id === appId);
-                if (app) return app;
-            }
-            return null;
-        }
-
-        function isNewApp(dateAdded) {
-            if (!dateAdded) return false;
-            const addedDate = new Date(dateAdded);
-            const now = new Date('2025-01-04'); // Using current date from context
-            const daysDiff = (now - addedDate) / (1000 * 60 * 60 * 24);
-            return daysDiff <= 30;
-        }
-
-        function loadApps() {
-            const appGrid = document.getElementById('appGrid');
-            appGrid.innerHTML = '';
-
-            Object.keys(appDatabase).forEach(category => {
-                appDatabase[category].forEach(app => {
-                    const appCard = createAppCard(app, category);
-                    appGrid.appendChild(appCard);
-                });
-            });
-
-            updateSelectionCount();
-        }
-
-        function createAppCard(app, category) {
-            const card = document.createElement('div');
-            card.className = 'app-card';
-            card.dataset.category = category;
-            card.dataset.appId = app.id;
-
-            if (selectedApps.has(app.id)) {
-                card.classList.add('selected');
-            }
-
-            const statusBadges = [];
-
-            if (app.installed) {
-                statusBadges.push(`<span class="app-status installed">Installed</span>`);
-            } else if (app.hasUpdate) {
-                statusBadges.push(`<span class="app-status update">Update Available</span>`);
-            }
-
-            if (isNewApp(app.dateAdded)) {
-                statusBadges.push(`<span class="app-status new">🆕 New!</span>`);
-            }
-
-            const statusBadge = statusBadges.join(' ');
-
-            const platformBadges = app.platforms.map(p =>
-                `<span class="platform-badge">${p}</span>`
-            ).join('');
-
-            card.innerHTML = `
-                <div class="app-card-header">
-                    <input type="checkbox" class="app-checkbox" ${selectedApps.has(app.id) ? 'checked' : ''} onchange="toggleApp('${app.id}', this)">
-                    <div class="app-name">${app.name}</div>
-                    ${statusBadge}
-                </div>
-                <div class="app-description">${app.description}</div>
-                <div class="app-platforms">${platformBadges}</div>
-                <button class="app-settings-btn" onclick="showAppSettings('${app.id}')">⚙️ Settings</button>
-            `;
-
-            return card;
-        }
-
-        function toggleApp(appId, checkbox) {
-            if (checkbox) {
-                // Called from checkbox
-                if (checkbox.checked) {
-                    selectedApps.add(appId);
-                } else {
-                    selectedApps.delete(appId);
-                }
-            } else {
-                // Called from recommendation card
-                if (selectedApps.has(appId)) {
-                    selectedApps.delete(appId);
-                } else {
-                    selectedApps.add(appId);
-                }
-            }
-
-            updateAppGrid();
-            updateSelectionCount();
-        }
-
-        function updateAppGrid() {
-            document.querySelectorAll('.app-card').forEach(card => {
-                const appId = card.dataset.appId;
-                const checkbox = card.querySelector('.app-checkbox');
-
-                if (selectedApps.has(appId)) {
-                    card.classList.add('selected');
-                    checkbox.checked = true;
-                } else {
-                    card.classList.remove('selected');
-                    checkbox.checked = false;
-                }
-            });
-        }
-
-        function updateSelectionCount() {
-            document.getElementById('selectedCount').textContent = selectedApps.size;
-            const installBtn = document.getElementById('installBtn');
-            installBtn.disabled = selectedApps.size === 0;
-            document.querySelector('.action-bar').hidden = installBtn.disabled;
-
-            // Calculate disk space
-            calculateDiskSpace();
-
-            // Update recommendations
-            updateRecommendations();
-        }
-
-        function updateRecommendations() {
-            const recommendationsSection = document.getElementById('recommendationsSection');
-            const recommendationsGrid = document.getElementById('recommendationsGrid');
-
-            if (selectedApps.size === 0) {
-                recommendationsSection.classList.remove('visible');
-                return;
-            }
-
-            const recommendations = generateRecommendations();
-
-            if (recommendations.length === 0) {
-                recommendationsSection.classList.remove('visible');
-                return;
-            }
-
-            recommendationsSection.classList.add('visible');
-            recommendationsGrid.innerHTML = '';
-
-            recommendations.forEach(app => {
-                const card = document.createElement('div');
-                card.className = 'recommendation-card';
-                if (selectedApps.has(app.id)) {
-                    card.classList.add('selected');
-                }
-
-                // Determine recommendation reason
-                let reason = 'Works well with your selection';
-                if (app.score >= 10) {
-                    reason = 'Highly recommended';
-                } else if (app.score >= 5) {
-                    reason = 'Frequently used together';
-                }
-
-                card.innerHTML = `
-                    <div class="recommendation-name">${app.name}</div>
-                    <div class="recommendation-description">${app.description}</div>
-                    <div class="recommendation-reason">💡 ${reason}</div>
-                `;
-
-                card.addEventListener('click', () => {
-                    toggleApp(app.id, null);
-                    updateRecommendations();
-                });
-
-                recommendationsGrid.appendChild(card);
-            });
-        }
-
-        function calculateDiskSpace() {
-            const diskSpaceInfo = document.getElementById('diskSpaceInfo');
-            const totalDiskSpace = document.getElementById('totalDiskSpace');
-            const diskWarning = document.getElementById('diskWarning');
-
-            if (selectedApps.size === 0) {
-                diskSpaceInfo.style.display = 'none';
-                return;
-            }
-
-            let totalSize = 0;
-            selectedApps.forEach(appId => {
-                const app = findAppById(appId);
-                if (app && app.size) {
-                    totalSize += app.size;
-                }
-            });
-
-            // Show disk space info
-            diskSpaceInfo.style.display = 'block';
-
-            // Format size
-            let formattedSize;
-            if (totalSize >= 1000) {
-                formattedSize = (totalSize / 1000).toFixed(1) + ' GB';
-            } else {
-                formattedSize = totalSize + ' MB';
-            }
-
-            totalDiskSpace.textContent = formattedSize;
-
-            // Show warnings
-            if (totalSize > 10000) {
-                diskWarning.textContent = '⚠️ Large installation (>10GB) - ensure sufficient disk space';
-                diskWarning.style.color = 'var(--error)';
-            } else if (totalSize > 5000) {
-                diskWarning.textContent = '💡 Moderate installation (~5GB+) - may take a while';
-                diskWarning.style.color = 'var(--warning)';
-            } else {
-                diskWarning.textContent = '✓ Manageable installation size';
-                diskWarning.style.color = 'var(--success)';
-            }
-        }
-
-        function filterCategory(category) {
-            currentCategory = category;
-
-            // Update active tab
-            document.querySelectorAll('.category-tab').forEach(tab => {
-                tab.classList.remove('active');
-                if (tab.dataset.category === category) {
-                    tab.classList.add('active');
-                }
-            });
-
-            // Filter apps
-            document.querySelectorAll('.app-card').forEach(card => {
-                if (category === 'all' || card.dataset.category === category) {
-                    card.style.display = 'block';
-                } else {
-                    card.style.display = 'none';
-                }
-            });
-        }
-
-        function filterApps() {
-            const searchTerm = document.getElementById('searchBar').value.toLowerCase();
-
-            document.querySelectorAll('.app-card').forEach(card => {
-                const appName = card.querySelector('.app-name').textContent.toLowerCase();
-                const appDesc = card.querySelector('.app-description').textContent.toLowerCase();
-
-                const matchesSearch = appName.includes(searchTerm) || appDesc.includes(searchTerm);
-                const matchesCategory = currentCategory === 'all' || card.dataset.category === currentCategory;
-
-                card.style.display = (matchesSearch && matchesCategory) ? 'block' : 'none';
-            });
-        }
-
-        function clearSelection() {
-            selectedApps.clear();
-            selectedPresets.clear();
-
-            document.querySelectorAll('.preset-pack').forEach(pack => {
-                pack.classList.remove('selected');
-            });
-
-            updateAppGrid();
-            updateSelectionCount();
-        }
-
-        function exportConfig() {
-            const config = {
-                selectedApps: Array.from(selectedApps),
-                selectedPresets: Array.from(selectedPresets),
-                timestamp: new Date().toISOString(),
-            };
-
-            const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'koalas-forge-config.json';
-            a.click();
-        }
-
-        function showAppSettings(appId) {
-            alert(`Settings for ${appId} - Coming soon! This will allow you to:\n- Choose installation location\n- Configure app-specific options\n- View dependencies`);
-        }
-
-        const snapshot = JSON.parse(document.getElementById('planData').textContent);
-        const catalog = new Map(snapshot.plan.steps.map(row => [row.id, row]));
-
-        function localPlan(source) {
-            if (typeof source === 'string') source = snapshot.ready[source];
-            if (!Array.isArray(source?.packages) || source.packages.length > 256 ||
-                (source.version !== undefined && source.version !== 1) ||
-                Object.keys(source).some(key => !['packages', 'version'].includes(key)) ||
-                !source.packages.every(id => typeof id === 'string' && /^[a-z0-9][a-z0-9@.+_-]{0,79}$/.test(id))) {
-                throw new Error('Invalid profile');
-            }
-            const packages = [...new Set(source.packages)];
-            const steps = packages.map(id => catalog.get(id) || {
-                id, package: null, action: 'cannot-do', argv: [], command: null, reason: 'No catalog mapping'
-            });
-            return {version: 1, manager: snapshot.plan.manager, profile: {version: 1, packages}, steps};
-        }
-
-        const paste = document.getElementById('captureText');
-        document.getElementById('reviewPaste').onclick = () => {
-            const warning = document.getElementById('pasteError');
-            warning.textContent = '';
-            try {
-                const data = JSON.parse(paste.value);
-                if (!Array.isArray(data?.packages)) throw new Error();
-                const result = localPlan(data);
-                paste.value = '';
-                displayPlan(result);
-            } catch {
-                warning.textContent = 'Paste the JSON from koala capture, including the packages list.';
-            }
-        };
-
-        const profileFile = document.getElementById('profileFile');
-        document.getElementById('reviewPlan').onclick = () => previewPlan(document.getElementById('starter').value);
-        document.getElementById('openProfile').onclick = () => profileFile.click();
-        profileFile.onchange = async () => {
-            const file = profileFile.files[0];
-            if (!file) return;
-            profileFile.value = '';
-            try {
-                if (file.size > 262144) throw new Error();
-                const data = JSON.parse(await file.text());
-                if (!Array.isArray(data?.packages)) throw new Error();
-                previewPlan(data);
-            } catch {
-                alert('Choose a JSON profile under 256 KiB.');
-            }
-        };
-
-        function startInstallation() {
-            if (selectedApps.size) previewPlan({packages: Array.from(selectedApps)});
-        }
-
-        function previewPlan(source) {
-            displayPlan(localPlan(source));
-        }
-
-        function displayPlan(result) {
-            const log = document.getElementById('installLog');
-            const status = document.getElementById('planStatus');
-            const next = document.getElementById('planNext');
-            log.replaceChildren();
-            document.getElementById('installModal').classList.add('active');
-            status.textContent = result.manager + ' · ' + result.steps.length + ' apps · No software was installed.';
-            for (const row of result.steps) {
-                const entry = document.createElement('div');
-                entry.className = 'plan-step';
-                const badge = document.createElement('strong');
-                badge.dataset.action = row.action;
-                badge.textContent = row.action;
-                const detail = document.createElement('div');
-                detail.textContent = row.id;
-                const command = document.createElement(row.command ? 'code' : 'small');
-                command.textContent = row.command || 'No command (' + row.reason + ')';
-                if (!row.command) detail.append(document.createElement('br'));
-                detail.append(command);
-                entry.append(badge, detail);
-                log.append(entry);
-            }
-            next.hidden = !result.steps.some(row => row.command);
-            document.getElementById('savePlan').onclick = () => {
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}));
-                link.download = 'plan.json';
-                link.click();
-                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-            };
-        }
-
-        function closeInstallModal() {
-            document.getElementById('installModal').classList.remove('active');
-            document.getElementById('installLog').replaceChildren();
-            document.getElementById('savePlan').onclick = null;
-        }
-    </script>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<symbol id="koala" viewBox="0 0 100 100"><g stroke="#183b33" stroke-width="4" stroke-linejoin="round">
+<path fill="#a2c4bb" d="M29 32Q14 15 5 33Q-4 51 16 62L84 62Q104 51 95 33Q86 15 71 32Z"/>
+<path fill="#ffc59e" stroke="none" d="M24 40Q8 28 10 47L20 54M76 40Q92 28 90 47L80 54"/>
+<path fill="#a9c8be" d="M14 64Q17 26 46 27L44 21Q54 22 56 27Q82 28 86 64C91 94 9 94 14 64Z"/>
+<path fill="#fff7dd" stroke="none" d="M24 75Q49 49 76 75Q49 91 24 75"/>
+<g fill="#183b33"><circle cx="31" cy="56" r="2"/><circle cx="69" cy="56" r="2"/><path d="M42 65Q43 51 50 51T58 65Q57 71 50 71T42 65"/></g></g></symbol>
+<symbol id="share" viewBox="0 0 24 24"><path d="m9 15 6-6M8 10l-3 3a4.2 4.2 0 0 0 6 6l3-3m-4-8 3-3a4.2 4.2 0 0 1 6 6l-3 3"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H5V2zm8 0v6h5M9 12l-2 2 2 2m5-4 2 2-2 2"/></symbol>
+<symbol id="paste" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 5H5v16h14V5h-3m-7 7h6m-6 4h4"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+</defs></svg>
+<header><nav class="frame" aria-label="Setup tools">
+<div class="brand"><svg aria-hidden="true"><use href="#koala"/></svg>Koala’s Forge</div>
+<div class="actions">
+<button id="theme" class="square" aria-label="Dark mode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
+<button id="pasteOpen" aria-label="Paste a capture"><svg><use href="#paste"/></svg><span class="optional">Paste capture</span></button>
+<button id="shareBtn" class="primary" aria-label="Share setup"><svg><use href="#share"/></svg><span class="sharetext">Share<span class="optional"> setup</span></span></button>
+</div></nav></header>
+<main class="frame">
+<div class="hero">
+<div><h1>Pick your <em>apps.</em></h1><p>Choose a starter kit, make it yours, then get one setup command.</p></div>
+<svg class="art" viewBox="0 0 420 218" role="img" aria-label="A koala resting on a vintage green computer beside eucalyptus leaves">
+<g stroke="#193d35" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5">
+<ellipse cx="213" cy="200" rx="184" ry="8" stroke="none" fill="#6daa8d" opacity=".23"/>
+<path d="M117 194Q66 161 60 105M80 151Q93 129 100 96M95 171L37 150M318 194Q370 137 364 73M345 159L389 123M339 168L331 126" fill="none"/>
+<path fill="#59a888" d="M67 132Q31 127 32 83Q65 91 67 132M92 118Q77 86 109 68Q123 99 92 118M67 161Q34 126 11 143Q29 168 67 161M358 121Q331 105 354 65Q377 89 358 121M365 140Q368 110 407 111Q394 141 365 140M348 163Q375 146 398 167Q362 187 348 163"/>
+<path fill="#bddb79" d="M77 151Q45 137 35 115Q74 111 77 151M83 155Q119 151 119 118Q86 120 83 155M365 107Q399 96 396 65Q367 68 365 107"/>
+<path d="M113 192Q35 215 60 184Q79 168 87 190T145 195" fill="none"/>
+<path fill="#8ac7ab" d="M140 78h133q16 0 22 16l19 75q3 16-15 16H140Z"/>
+<path fill="#e4edd1" d="M120 84Q120 75 132 75H266Q279 75 279 89v86q0 11-11 11H132q-12 0-12-11Z"/>
+<rect fill="#2b5648" x="133" y="92" width="132" height="75" rx="12"/>
+<path d="M153 115l16 13-16 13m25 0h21" stroke="#d6f697" stroke-width="6" fill="none"/>
+<path d="M287 133l10 0m-8 8h10m-8 8h10"/><circle cx="251" cy="176" r="3" fill="#f6a45c"/>
+<path d="M109 183h195l-17 17H91l1-6Z" fill="#afd4bc"/><path d="M92 194h194l18-11m-183 6h130m-85 0 5-5m40 5 4-5" stroke-width="2"/>
+<g transform="rotate(8 210 59)">
+<path fill="#8bb2a8" d="M164 46Q126 23 127 63Q129 83 157 77L246 70Q282 80 280 46Q274 13 240 38"/>
+<path fill="#ffc396" d="M158 54Q138 37 138 60Q141 73 158 66M240 51Q268 25 268 51Q266 66 252 63" stroke="none"/>
+<path fill="#abcac2" d="M151 67Q152 36 182 28L178 20Q190 20 198 25L204 16 211 26Q251 27 255 62Q254 92 199 91Q152 90 151 67Z"/>
+<path fill="#f6f2dc" stroke="none" d="M174 81Q200 56 231 80Q207 98 174 81"/>
+<path d="M170 60q6 7 14 0m37-1q7 7 14 0" fill="none"/>
+<path fill="#173c33" d="M195 70Q196 54 203 54Q212 54 213 70Q212 76 203 76Q195 76 195 70"/>
+<path stroke="#ed9974" d="M170 69l6 1m53-2 6-1"/></g>
+<path fill="#a7c9be" d="M141 85Q140 70 158 73Q175 78 167 93Q156 101 141 85ZM231 89Q239 65 256 79Q268 97 243 99Q230 99 231 89Z"/>
+<path d="M152 92v-6m7 9v-7m82 10 2-8m5 8 2-7" stroke-width="2"/>
+<path fill="#ffb878" d="M282 169h49l-1 31h-45Z"/><path d="M331 175q22-4 15 11-3 6-15 5m-36-34q-7-5 0-12m13 12q-6-6 0-13" fill="none"/>
+<path d="M300 181q6-7 10 0 5-7 10 0 0 4-10 11-10-7-10-11" fill="#fff6dd" stroke="none"/>
+<path fill="#ffce66" stroke-width="2" d="M313 40l4 15 13 5-13 4-4 14-5-14-13-4 13-5ZM92 31l3 9 10 4-10 3-3 10-4-10-9-3 9-4Z"/>
+</g></svg>
+</div>
+<div role="alert" class="risk" id="badLink" hidden>That link contains an invalid selection. Nothing was selected. Choose a kit to start again.</div>
+<div class="section-head"><h2>What do you do?</h2><small>Pick a kit or tick individual apps below.</small></div>
+<div class="kits" id="kits" role="group" aria-label="Starter kits"></div>
+<div class="layout">
+<section class="panel apps">
+<div class="listhead"><h2>Choose apps</h2><label class="search"><svg class="ic" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg><input id="search" type="search" placeholder="Find an app" aria-label="Find an app"></label>
+<button id="chosen" aria-pressed="false">Selected</button></div>
+<div id="apps"></div>
+</section>
+<aside class="panel summary" id="setup" tabindex="-1">
+<div class="section-head"><h2>Your setup</h2><button class="plain" id="clear">Clear all</button></div>
+<div class="tabs" id="tabs" role="group" aria-label="Target system"></div>
+<div class="price" aria-live="polite"><div><small>Selected</small><strong id="count"></strong></div><div><small>Est. download</small><strong id="size"></strong></div></div>
+<p class="note" id="basis"></p>
+<hr>
+<h3>Setup command</h3>
+<p class="note" id="requires"></p>
+<div class="terminal"><code id="command"></code><button id="copyBtn" class="square" aria-label="Copy command" title="Copy command"><svg><use href="#copy"/></svg></button></div>
+<div class="warning" id="warn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3 2 21h20ZM12 10v4m0 3v.2"/></svg><span id="warnText"></span></div>
+<button class="primary wide" id="inspect"><svg><use href="#file"/></svg>Inspect script</button>
+<div class="section-head"><button class="plain" id="save">Save profile</button><button class="plain" id="native">Preview local plan</button></div>
+<p class="note" id="privacy">Your choices stay on this page until you share.</p>
+</aside></div>
+<div class="foot">Koala’s Forge · 29 free apps · Reviewed 29 Dec 2026</div>
+</main>
+<div class="dock" id="dock"><div><b id="mobileCount"></b><small id="mobileSize"></small></div><button class="primary" id="jump">View setup <svg><use href="#arrow"/></svg></button></div>
+<dialog id="modal" aria-labelledby="title"><div class="titlebar"><h2 id="title"></h2><button class="square" id="close" aria-label="Close">✕</button></div><div id="body"></div></dialog>
+<div role="status" id="notice"></div>
+<script id="planData" type="application/json"><!--PLAN_DATA--></script>
+<script type="application/json" id="sizes">{"brew":{"blender":359925342,"git":24694542,"firefox":168844096,"jq":439895,"node":21276371,"ripgrep":2175074,"python":18516816,"r":54757073,"sqlite":1854444,"obs":209590030,"handbrake":51164193,"ffmpeg":21990982,"keepassxc":47786914,"hexyl":510957,"duf":2301272,"sd":854029,"hyperfine":608761,"fd":1356779,"libreoffice":301958954,"vlc":56960605,"neovim":8662892,"tree":66262,"go":67810785,"gh":14042785,"gimp":185827254,"inkscape":156920591,"audacity":50030766,"thunderbird":167781190,"bat":3554191},"winget":{"blender":383569920,"r":88000000,"tree":369079,"firefox":97443160,"node":36941824,"git":75244576,"python":29941280,"jq":1035264,"ripgrep":1782487,"obs":193809816,"handbrake":26790128,"sqlite":4676892,"keepassxc":69419008,"ffmpeg":264268459,"hexyl":430403,"duf":1362804,"libreoffice":376360960,"sd":888027,"hyperfine":632670,"fd":1564536,"neovim":12942297,"gh":15667200,"go":66338816,"vlc":46269360,"gimp":190358080,"inkscape":170323968,"thunderbird":90004424,"audacity":49823744,"bat":4014447},"apt":[[["audacity"],16167748],[["bat"],2915884],[["blender"],123413552],[["blender","gimp"],3977352],[["blender","gimp","thunderbird"],55912],[["blender","inkscape"],25560],[["duf"],904768],[["fd"],1052604],[["ffmpeg"],2031804],[["firefox"],79726788],[["firefox","gimp","inkscape","audacity","thunderbird"],8065664],[["firefox","handbrake","gimp","inkscape","audacity","thunderbird"],6953352],[["firefox","handbrake","libreoffice","blender","gimp","inkscape","audacity","thunderbird"],192728],[["firefox","handbrake","libreoffice","gimp","inkscape","audacity","thunderbird"],309336],[["firefox","handbrake","vlc","libreoffice","gimp","inkscape","audacity","thunderbird"],204892],[["firefox","libreoffice","blender","gimp","inkscape","thunderbird"],109800],[["firefox","obs","ffmpeg","blender","gimp","inkscape","audacity","thunderbird"],11880],[["firefox","obs","handbrake","ffmpeg","blender","gimp","inkscape","audacity","thunderbird"],118628],[["firefox","obs","handbrake","ffmpeg","libreoffice","blender","gimp","inkscape","audacity","thunderbird"],36312],[["firefox","obs","handbrake","vlc","ffmpeg","blender","gimp","audacity","thunderbird"],402084],[["firefox","obs","handbrake","vlc","ffmpeg","blender","gimp","inkscape","audacity","thunderbird"],609312],[["firefox","obs","handbrake","vlc","ffmpeg","blender","thunderbird"],1114728],[["firefox","obs","handbrake","vlc","ffmpeg","keepassxc","blender","gimp","inkscape","audacity","thunderbird"],1689204],[["firefox","obs","handbrake","vlc","ffmpeg","libreoffice","blender","gimp","inkscape","audacity","thunderbird"],160264],[["firefox","obs","handbrake","vlc","ffmpeg","libreoffice","keepassxc","blender","gimp","inkscape","audacity","thunderbird"],880532],[["firefox","obs","handbrake","vlc","ffmpeg","libreoffice","keepassxc","blender","thunderbird"],247128],[["firefox","r","handbrake","libreoffice","gimp","inkscape","audacity","thunderbird"],947684],[["firefox","r","obs","handbrake","vlc","ffmpeg","blender","gimp","inkscape","audacity","thunderbird"],599180],[["firefox","r","obs","handbrake","vlc","ffmpeg","libreoffice","blender","gimp","inkscape","audacity","thunderbird"],1826840],[["firefox","r","obs","handbrake","vlc","ffmpeg","libreoffice","keepassxc","blender","gimp","inkscape","audacity","thunderbird"],7140372],[["firefox","thunderbird"],182984],[["gh"],7615896],[["gimp"],47179772],[["gimp","inkscape"],309608],[["gimp","thunderbird"],270820],[["git"],18750876],[["git","firefox","python","r","obs","handbrake","vlc","ffmpeg","libreoffice","keepassxc","blender","gimp","inkscape","audacity","thunderbird"],125744],[["git","firefox","r","obs","handbrake","vlc","ffmpeg","libreoffice","blender","gimp","inkscape","audacity","thunderbird"],2530240],[["git","firefox","r","obs","handbrake","vlc","ffmpeg","libreoffice","keepassxc","blender","gimp","inkscape","audacity","thunderbird","bat"],617792],[["git","node","firefox","r","obs","handbrake","vlc","ffmpeg","libreoffice","keepassxc","blender","gimp","inkscape","audacity","thunderbird"],303640],[["git","node","r","obs","libreoffice","blender","gimp","inkscape","audacity"],75412],[["git","obs","libreoffice","blender","gimp","inkscape"],546064],[["git","r","obs","libreoffice","blender","gimp","inkscape","audacity"],454540],[["git","r","obs","vlc","libreoffice","blender","gimp","inkscape","audacity","bat"],245240],[["go"],49904192],[["handbrake"],7786796],[["handbrake","libreoffice"],559548],[["handbrake","vlc"],17256],[["hexyl"],329844],[["hyperfine"],516768],[["inkscape"],29765356],[["jq"],436104],[["keepassxc"],10419372],[["keepassxc","audacity","thunderbird"],25756],[["keepassxc","blender"],53208],[["libreoffice"],107391352],[["libreoffice","blender"],6765044],[["libreoffice","blender","gimp"],907196],[["libreoffice","blender","gimp","inkscape"],7284164],[["libreoffice","gimp"],73256],[["libreoffice","inkscape"],1833084],[["libreoffice","keepassxc"],881036],[["neovim"],7207032],[["node"],13847296],[["node","neovim"],153752],[["node","r","obs","vlc","libreoffice","keepassxc","blender","inkscape"],9722072],[["obs"],22863556],[["obs","bat"],400468],[["obs","blender","gimp"],113392],[["obs","ffmpeg","blender"],1770524],[["obs","ffmpeg","blender","audacity"],286512],[["obs","ffmpeg","blender","thunderbird"],23356],[["obs","handbrake"],39792],[["obs","handbrake","ffmpeg","blender"],20978384],[["obs","handbrake","ffmpeg","blender","audacity"],149172],[["obs","handbrake","vlc","ffmpeg","blender"],23728448],[["obs","handbrake","vlc","ffmpeg","blender","audacity"],5065028],[["obs","handbrake","vlc","ffmpeg","blender","bat"],365220],[["obs","handbrake","vlc","ffmpeg","blender","gimp"],7243264],[["obs","handbrake","vlc","ffmpeg","blender","gimp","inkscape"],2353436],[["obs","handbrake","vlc","ffmpeg","keepassxc","blender","thunderbird"],288980],[["obs","handbrake","vlc","ffmpeg","libreoffice","blender","gimp","inkscape"],204616],[["obs","handbrake","vlc","ffmpeg","libreoffice","keepassxc","blender","thunderbird"],47320],[["obs","libreoffice","blender"],2159760],[["obs","neovim"],318352],[["obs","vlc"],42864],[["obs","vlc","ffmpeg","blender"],369796],[["obs","vlc","ffmpeg","blender","gimp"],549496],[["obs","vlc","ffmpeg","keepassxc","blender"],59552],[["obs","vlc","ffmpeg","keepassxc","blender","thunderbird"],45735800],[["obs","vlc","keepassxc"],1287916],[["obs","vlc","keepassxc","gimp"],14504],[["obs","vlc","keepassxc","inkscape"],41816],[["obs","vlc","libreoffice","keepassxc"],48968],[["python","obs","libreoffice","blender","gimp","inkscape"],5898844],[["r"],54136324],[["r","blender"],94304],[["r","gimp"],92492],[["r","gimp","thunderbird"],242748],[["r","libreoffice"],86572],[["r","libreoffice","blender","audacity"],391640],[["r","obs","ffmpeg","blender"],16984],[["r","obs","handbrake","ffmpeg","libreoffice","blender","gimp"],3442544],[["r","obs","handbrake","vlc","ffmpeg","libreoffice","blender","gimp","inkscape","audacity"],137148],[["r","obs","vlc","ffmpeg","libreoffice","keepassxc","blender","gimp","audacity","thunderbird"],216864],[["r","obs","vlc","libreoffice","keepassxc","gimp","audacity","thunderbird"],102640],[["ripgrep"],1433568],[["sd"],748248],[["sqlite"],384144],[["thunderbird"],80162164],[["tree"],59392],[["vlc"],8548528],[["vlc","gimp"],567296],[["vlc","keepassxc"],8815636],[["vlc","libreoffice","blender","gimp","inkscape","thunderbird"],925212]]}</script>
+<script id="picker-core">
+"use strict";
+const apps = {
+ git:['Git','Track changes to your code.','G','#f45131'],
+ node:['Node.js','Run JavaScript outside the browser.','JS','#37844b'],
+ neovim:['Neovim','Edit code in your terminal.','N','#357391'],
+ firefox:['Firefox','Browse the web.','F','#6e40b9','Optional sync account'],
+ jq:['jq','Filter and format JSON data.','jq','#233d74'],
+ ripgrep:['ripgrep','Search inside files quickly.','rg','#365953'],
+ libreoffice:['LibreOffice','Write documents and build spreadsheets.','L','#148557'],
+ python:['Python','Write programs and analyze data.','Py','#3274a0'],
+ sqlite:['SQLite','Query a local database.','SQL','#326999'],
+ r:['R','Run statistics and plot results.','R','#356ba9'],
+ obs:['OBS Studio','Record your screen or stream live.','◉','#292c35','No account to record'],
+ handbrake:['HandBrake','Convert or compress video files.','HB','#b66034'],
+ vlc:['VLC','Play audio and video files.','V','#d96315'],
+ ffmpeg:['FFmpeg','Process media in the terminal.','FF','#136943'],
+ keepassxc:['KeePassXC','Keep passwords in a local vault.','K','#307848'],
+ hexyl:['hexyl','Inspect the bytes in a file.','0x','#69448e'],
+ duf:['duf','Check free disk space.','df','#276274'],
+ sd:['sd','Find and replace text in files.','sd','#825042'],
+ hyperfine:['hyperfine','Time and compare commands.','hf','#56398b'],
+ fd:['fd','Find files by name.','fd','#196787'],
+ tree:['Tree','See folders as a branching list.','T','#426e43'],
+ gh:['GitHub CLI','Manage repositories and pull requests.','gh','#292831','GitHub account for most tasks'],
+ go:['Go','Build fast command-line tools and services.','Go','#107692'],
+ blender:['Blender','Model, animate and render in 3D.','B','#bb5219'],
+ gimp:['GIMP','Retouch photos and edit images.','G','#56504c'],
+ inkscape:['Inkscape','Draw scalable graphics and logos.','I','#242424'],
+ audacity:['Audacity','Record and edit audio.','Au','#2c51ac'],
+ thunderbird:['Thunderbird','Read and organize email.','T','#2566b8','Email account needed'],
+ bat:['bat','Read code with syntax highlighting.','bt','#505174']
+};
+const kits = {
+ study:['Study',['libreoffice','firefox','python','sqlite','r']],
+ code:['Code',['git','node','neovim','firefox','jq','ripgrep']],
+ videos:['Make videos',['obs','ffmpeg','audacity','handbrake','vlc']],
+ family:['Family laptop',['firefox','libreoffice','vlc','thunderbird','keepassxc']]
+};
+const systems = {winget:'Windows',brew:'macOS',apt:'Linux'};
+function validate(ids,manager){
+ if(!Object.hasOwn(systems,manager)||!Array.isArray(ids)||ids.length>Object.keys(apps).length||
+    ids.some(id=>typeof id!=='string'||!Object.hasOwn(apps,id))||new Set(ids).size!==ids.length)
+   throw Error('Invalid selection');
+ return ids;
+}
+function decodeLink(hash){
+ if(typeof hash!=='string'||hash.length>512||!hash.startsWith('#v1/'))throw Error('Invalid link');
+ const parts=hash.slice(4).split('/');
+ if(parts.length!==2)throw Error('Invalid link');
+ return {manager:parts[0],ids:validate(parts[1]?parts[1].split(','):[],parts[0])};
+}
+function selection(ids,manager){
+ validate(ids,manager);
+ if(!ids.length)throw Error('Choose at least one app');
+ return manager+':'+ids.join(',');
+}
+function command(ids,manager){
+ return (manager==='winget'?'py -3 ':'python3 ')+'koala apply '+selection(ids,manager);
+}
+function scriptLines(ids,manager){
+ const target=selection(ids,manager);
+ return [
+ ['# Run from the Koala’s Forge repository with Python 3.12.','Run this file from a trusted copy of the project. It uses the same code as the short command.'],
+ ['import json, sys','Load Python’s built-in JSON and command-line tools.'],
+ ['from pathlib import Path','Use the folder you are running the script from.'],
+ ['sys.path.insert(0, str(Path.cwd()))','Look for Koala in this working folder first.'],
+ ['from src.core.profiles import plan, read_document','Load the actual Koala planner and its reviewed package catalog.'],
+ ['from src.core.profile_cli import apply_document','Load the confirmation, execution and receipt code. This import installs nothing.'],
+ ['source = read_document("'+target+'")','Use only these app IDs for '+systems[manager]+'. Stop if the operating system differs.'],
+ ['reviewed = plan(source)','Read the package manager and classify every app. This is the same plan as koala plan.'],
+ ['if sys.argv[1:] == ["--json"]:','Add --json to inspect the exact plan without making changes.'],
+ ['    print(json.dumps(reviewed, indent=2))','Print the actions and exact commands as JSON.'],
+ ['    sys.exit(0)','In preview mode, finish here.'],
+ ['if sys.argv[1:]:','Check for unrecognized arguments before making changes.'],
+ ['    sys.exit("Only --json is supported")','Stop on a typo instead of accidentally running the installation.'],
+ ['sys.exit(apply_document(reviewed))','Recheck the plan, display it and ask once. Only approved install and upgrade steps can run. Stop at the first failure.']
+ ];
+}
+function scriptText(ids,manager){return scriptLines(ids,manager).map(pair=>pair[0]).join('\n')+'\n'}
+function bytes(ids,manager,sizes){
+ return manager==='apt'?sizes.apt.reduce((n,[group,b])=>n+(group.some(id=>ids.includes(id))?b:0),0)
+ :ids.reduce((n,id)=>n+sizes[manager][id],0);
+}
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+function el(tag,text,cls){
+ const n=document.createElement(tag);
+ if(text!==undefined)n.textContent=text;
+ if(cls)n.className=cls;
+ return n;
+}
+const sizes=JSON.parse($('sizes').textContent);
+// Keep only pristine markup for a portable copy. Drop the local inventory
+// before rendering anything or accepting user input.
+const portable=document.documentElement.cloneNode(true);
+portable.querySelector('#planData').textContent='null';
+const raw=$('planData').textContent;
+const snapshot=raw.startsWith('{')?JSON.parse(raw):null;
+const local=snapshot?.plan.manager;
+const defaultOS=Object.hasOwn(systems,local)?local:/Win/.test(navigator.platform)?'winget':/Mac/.test(navigator.platform)?'brew':'apt';
+let manager=defaultOS, ids=[...kits.code[1]], order=Object.keys(apps), only=false;
+const icon=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
+const art=[
+ ['#e9ddfa','M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M5 9l4 1m-4 3 4 1m6-4 4-1'],
+ ['#b7e4ce','M4 17V5h16v12m-18 0h20l-2 3H4zM10 8l-3 3 3 3m4-6 3 3-3 3'],
+ ['#ffd6bf','M3 6h13v13H3zM16 11l6-4v11l-6-4M6 9h3'],
+ ['#f8e49b','M2 11 12 3l10 8m-17 0v10h14V11m-7 6-3-3q-1-3 3-2 4-1 3 2z']
+];
+const osArt={apt:'M5 6l6 6-6 6m8 0h7',winget:'M3 4l18-2v20L3 20zM11 3v18M3 12h18',brew:'M12 7c-8-4-11 5-6 12q2 4 6 1 4 3 6-1l2-4q-5-3 0-7-4-4-8-1m0-3 3-3'};
+const marks={
+ git:'<g transform="rotate(-45 16 16)" stroke="white" fill="white" stroke-width="2.4"><path d="M14 3v22m0-14 8 8"/><circle cx="14" cy="11" r="2"/><circle cx="14" cy="24" r="2"/><circle cx="22" cy="19" r="2"/></g>',
+ node:'<path fill="none" stroke="white" stroke-width="2" d="M16 2 29 9v14l-13 7-13-7V9Z"/><text x="8" y="22" font-size="14" fill="white">JS</text>',
+ neovim:'<path fill="#54bfa1" d="M3 6 9 1v30l-6-5Z"/><path fill="#408dd7" d="M23 1l6 5v20l-6 5Z"/><path fill="#90d55a" d="M9 1 26 25l-3 6L6 7Z"/>',
+ firefox:'<circle fill="#6241cb" cx="16" cy="17" r="14"/><path fill="#ff732c" d="M18 3Q34 10 28 23 18 38 4 25-2 18 6 8l1 5 6-2-3 5c-5 8 10 11 12 2 2-7-10-7-4-15"/><path fill="#ffca44" d="M16 1q13 9 7 16 0-6-7-8Z"/>',
+ python:'<path fill="#4383b8" d="M9 4q5-4 14 0v9q0 3-4 3H9v7H4Q0 16 4 10h12V8H9Z"/><path fill="#ffd250" d="M23 28q-5 4-14 0v-9q0-2 4-2h11v-7h4q4 6 0 12H16v2h7Z"/><circle fill="white" cx="12" cy="5" r="1.5"/><circle fill="white" cx="20" cy="27" r="1.5"/>',
+ vlc:'<path fill="white" d="M14 3h4l7 21h3v4H4v-4h3Z"/><path stroke="#f4772b" stroke-width="4" d="M9 11h13M6 19h20"/>',
+ obs:'<circle cx="16" cy="16" r="14" stroke="white" fill="none"/>'+[0,120,240].map(a=>'<path transform="rotate('+a+' 16 16)" d="M11 6Q24 5 21 16Q17 25 9 18Q21 20 17 11Z" fill="white"/>').join('')
+};
+function logo(id){
+ const n=el('span',apps[id][2],'logo');n.setAttribute('aria-hidden','true');
+ n.style.background=['firefox','python','neovim'].includes(id)?'#eff0e9':apps[id][3];n.style.color='white';
+ if(Object.hasOwn(marks,id))n.innerHTML='<svg viewBox="0 0 32 32">'+marks[id]+'</svg>';
+ return n;
+}
+const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+' MB':n?Math.ceil(n/1000)+' KB':'0 MB';
+const kitButtons=Object.entries(kits).map(([key,[label,list]],i)=>{
+ const b=el('button',undefined,'kit'), badge=el('span',undefined,'badge');
+ badge.style.background=art[i][0];badge.innerHTML=icon(art[i][1]);
+ b.append(badge,el('span',label),el('span',undefined,'radio'));
+ b.onclick=()=>choose([...list]);$('kits').append(b);return [b,list];
+});
+const tabButtons=Object.entries(systems).map(([id,name])=>{
+ const b=el('button');b.innerHTML=icon(osArt[id]);b.append(name);
+ b.onclick=()=>{manager=id;update();renderApps()};$('tabs').append(b);return [b,id]
+});
+function choose(list){
+ ids=list;only=false;$('search').value='';$('badLink').hidden=true;
+ order=[...ids,...Object.keys(apps).filter(id=>!ids.includes(id))];
+ renderApps();update();
+}
+function renderApps(){
+ const list=$('apps'), q=$('search').value.toLowerCase().trim();
+ list.replaceChildren();
+ for(const id of order){
+  const [name,use,,,account]=apps[id];
+  if((only&&!ids.includes(id))||!(name+' '+id+' '+use).toLowerCase().includes(q))continue;
+  const row=el('label',undefined,'app'), info=el('div',undefined,'details');
+  info.append(el('b',name),el('p',use+' Free · '+(account||'No account')));
+  const box=el('input');box.type='checkbox';box.checked=ids.includes(id);box.setAttribute('aria-label',name);
+  box.onchange=()=>{
+   ids=box.checked?[...ids,id]:ids.filter(x=>x!==id);$('badLink').hidden=true;update();
+   if(only){const next=row.nextElementSibling||row.previousElementSibling;row.remove();(next?.querySelector('input')||$('chosen')).focus();if(!ids.length)renderApps()}
+  };
+  row.append(logo(id),info,el('span',fmt(bytes([id],manager,sizes)),'size'),box);list.append(row)
+ }
+ if(!list.children.length)list.append(el('p',only?'No selected apps match. Show all or change your search.':'No apps found. Try a different search.','foot'));
+}
+function update(){
+ for(const [b,list] of kitButtons)b.setAttribute('aria-pressed',list.length===ids.length&&list.every(id=>ids.includes(id)));
+ for(const [b,id] of tabButtons)b.setAttribute('aria-pressed',id===manager);
+ const count=ids.length+' app'+(ids.length===1?'':'s'), size=fmt(bytes(ids,manager,sizes));
+ $('chosen').setAttribute('aria-pressed',only);$('chosen').textContent=only?'Show all':'Selected ('+ids.length+')';
+ $('count').textContent=count;$('size').textContent=size;
+ $('mobileCount').textContent=count+' · '+systems[manager];$('mobileSize').textContent='Est. '+size+' download';
+ $('basis').textContent=manager==='apt'?'Fresh Debian 13, including shared dependencies once.':manager==='brew'?'Apple Silicon downloads, before extra dependencies.':'Windows x64 installers, before extra dependencies.';
+ $('requires').textContent='From the Koala’s Forge folder with Python 3.12 and '+({apt:'APT',brew:'Homebrew',winget:'WinGet'})[manager]+'. Review before confirming.';
+ const commandText=ids.length?command(ids,manager):'Select apps to get a command.';
+ $('command').replaceChildren();
+ commandText.split(',').forEach((part,i)=>{
+  if(i)$('command').append(',',el('wbr'));
+  $('command').append(part)
+ });
+ $('command').dataset.symbol=ids.length?(manager==='winget'?'> ':'$ '):'';
+ $('warnText').textContent=({apt:'Administrator rights required for APT changes. You may be asked for your sudo password.',brew:'Run Homebrew as your regular user. Some apps may ask for an administrator password.',winget:'Some installers need administrator rights. Review any Windows approval prompt before accepting.'})[manager];
+ $('warn').hidden=!ids.length;
+ for(const id of ['shareBtn','copyBtn','inspect','save','clear','native'])$(id).disabled=!ids.length;
+ $('native').hidden=!(snapshot&&local===manager);
+}
+function dialog(title,...children){
+ $('title').textContent=title;$('body').replaceChildren(...children);$('modal').showModal();$('modal').scrollTop=0;
+}
+function button(text,click,cls='primary wide'){const b=el('button',text,cls);b.onclick=click;return b}
+function saveFile(text,name){
+ const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+let noticeTimeout;
+async function copyText(text,message){
+ try{await navigator.clipboard.writeText(text);$('notice').textContent=message;clearTimeout(noticeTimeout);noticeTimeout=setTimeout(()=>$('notice').textContent='',3000)}
+ catch{const area=el('textarea');area.readOnly=true;area.value=text;dialog('Copy this text',area);area.select()}
+}
+$('shareBtn').onclick=()=>{
+ const hash='#v1/'+manager+'/'+ids.join(',');
+ const fileOnly=location.protocol==='file:';
+ const url=fileOnly?'koalas_forge.html'+hash:location.origin+location.pathname+hash;
+ const field=el('textarea');field.readOnly=true;field.value=url;field.rows=3;field.setAttribute('aria-label','Setup link');
+ const hint=fileOnly?'This relative link works beside a copy of koalas_forge.html. Or send a self-contained file.':
+   'Links need the same page address. For a different computer, send a self-contained file.';
+ const copy=button('Copy link',async()=>{
+  try{await navigator.clipboard.writeText(url);copy.textContent='Copied'}
+  catch{field.focus();field.select();copy.textContent='Selected · use Copy'}
+ });
+ const offline=button('Save shareable HTML',()=>{
+  portable.dataset.setup=hash;
+  saveFile('<!doctype html>\n'+portable.outerHTML,'koala-setup.html');
+ },'wide');
+ dialog('Share your setup',el('p',hint),field,copy,offline,
+   el('p','Only your selected app IDs and system travel with the picker. No inventory, local paths or pasted text.','note'))
+};
+$('copyBtn').onclick=()=>copyText(command(ids,manager),'Command copied');
+$('clear').onclick=()=>choose([]);
+$('chosen').onclick=()=>{only=!only;renderApps();update()};
+$('search').oninput=renderApps;
+$('close').onclick=()=>$('modal').close();
+$('modal').onclose=()=>$('body').replaceChildren();
+$('save').onclick=()=>saveFile(JSON.stringify({version:1,packages:ids},null,2),'koala-profile.json');
+$('inspect').onclick=()=>{
+ const lines=scriptLines(ids,manager);
+ const hint=el('p','Tap a line or press Enter for an explanation. Save the script in your Koala’s Forge folder. Preview without installing with:','note');
+ const preview=el('code',(manager==='winget'?'py -3 ':'python3 ')+'koala-'+manager+'.py --json');
+ const risk=el('p',$('warnText').textContent,'risk');
+ const entries=lines.map(([line,explanation])=>{
+  const d=el('details'),s=el('summary');s.append(el('code',line));d.append(s,el('p',explanation));return d
+ });
+ const download=button('Download Python script',()=>saveFile(scriptText(ids,manager),'koala-'+manager+'.py'));
+ dialog('Setup script · '+systems[manager],hint,preview,risk,...entries,download);
+};
+function preview(packages){
+ const byId=new Map(snapshot.plan.steps.map(row=>[row.id,row]));
+ const data={version:1,manager:local,profile:{version:1,packages},steps:packages.map(id=>byId.get(id))};
+ const list=el('div');list.id='planText';
+ for(const row of data.steps){
+  const d=el('p',undefined,'note');d.append(el('b',row.action+' · '+row.id),el('br'),el('code',row.command||row.reason));list.append(d)
+ }
+ dialog('Local plan · '+systems[local],el('p','At page load. Nothing was installed.'),list,button('Save plan',()=>saveFile(JSON.stringify(data,null,2),'plan.json')));
+}
+$('native').onclick=()=>preview(ids);
+$('pasteOpen').onclick=()=>{
+ const area=el('textarea'),err=el('p','', 'note');err.setAttribute('role','alert');
+ area.rows=6;area.spellcheck=false;area.autocomplete='off';area.id='captureText';
+ area.placeholder='{"version":1,"packages":["git","jq"]}';area.setAttribute('aria-label','Capture JSON');
+ function load(){
+  try{
+   if(area.value.length>262144)throw Error();
+   const data=JSON.parse(area.value);
+   if(data.version!==1||Object.keys(data).some(k=>!['packages','version'].includes(k)))throw Error();
+   const list=validate(data.packages,manager);
+   if(snapshot&&systems[local])manager=local;
+   area.value='';choose(list);
+   if(snapshot&&systems[local])preview(list);else $('modal').close();
+  }catch{err.textContent='Use a version 1 capture with known app IDs and no extra fields.'}
+ }
+ const file=el('input');file.type='file';file.hidden=true;file.accept='.json';
+ file.onchange=async()=>{const f=file.files[0];if(!f)return;if(f.size>262144){err.textContent='File too large.';return}area.value=await f.text();load()};
+ dialog('Paste a capture',el('p','Checked only in this page. Pasting never sends or saves your text.'),area,err,
+  button(snapshot?'Preview capture':'Load selection',load),file,button('Open profile file',()=>file.click(),'wide'));
+ area.focus()
+};
+function theme(dark){document.documentElement.classList.toggle('dark',dark);$('theme').setAttribute('aria-pressed',dark)}
+theme(matchMedia('(prefers-color-scheme: dark)').matches);
+$('theme').onclick=()=>theme(!document.documentElement.classList.contains('dark'));
+$('jump').onclick=()=>{$('setup').focus({preventScroll:true});$('setup').scrollIntoView({block:'start'})};
+new IntersectionObserver(([entry])=>{$('dock').hidden=entry.isIntersecting},{threshold:.2}).observe($('setup'));
+function fromLink(){
+ try{
+  const hash=location.hash||document.documentElement.dataset.setup;
+  const data=hash?decodeLink(hash):{manager:defaultOS,ids:[...kits.code[1]]};
+  manager=data.manager;choose(data.ids);
+ }catch{choose([]);$('badLink').hidden=false}
+}
+window.addEventListener('hashchange',()=>{$('modal').close();fromLink()});
+fromLink();
+</script>
 </body>
 </html>

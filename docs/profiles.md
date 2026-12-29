@@ -39,3 +39,23 @@ Undo reconstructs removal commands from the catalog. It refuses pre-existing sof
 The hosted jobs use a one-app profile followed by a separate two-app batch. The test harness adds an invalid option on the second install in that batch. The real package manager must reject it. The harness verifies the exact remaining command, captures the result before undo, and checks that undo leaves the earlier profile intact. Fresh jobs on each target OS plan both foreign captures and compare their differences. Captures and plans are retained as Actions artifacts for seven days.
 
 To repeat the mobile preview check in a disposable environment, install the project dependencies, Playwright for Python and its three browsers, then run `python scripts/check_preview.py`. It serves the page over loopback with a fixed inventory, switches offline, checks 402 × 874 viewports, compares the saved plan against the CLI planner and counts requests. This tests browser engines, not physical phones.
+
+## Download estimates and account labels
+
+Sizes are decimal MB and GB checked on 2026-12-29. The estimates are bundled with the page. They assume a fresh system. Installed apps, caches, package updates, architecture and optional downloads can change actual totals. Disk space after installation can be much larger.
+
+- Linux uses the download sizes from APT with `--no-install-recommends --print-uris` on the Debian 13 slim Python 3.12 image. Each shared archive counts once. Ubuntu may have different versions or unavailable apps.
+- macOS uses the Apple Silicon Tahoe bottle or cask download size. Windows uses the installer selected from community WinGet manifests, generally x64. These totals exclude additional dependencies. Installer lengths came from download headers, the Blender mirror index, CRAN and GnuWin32's published size.
+- Cost and sign-in labels refer to normal use of the app itself. Third-party services, streaming destinations, cloud storage and optional paid features may need accounts or subscriptions.
+
+## Weekly report
+
+[Weekly catalog report](../.github/workflows/catalog.yml) is opt-in. The scheduled job skips unless the repository variable `KOALA_WEEKLY_CATALOG` equals `true`. GitHub runs schedules from the default branch only. Once available there, the workflow also supports manual runs. It compares 87 IDs against [the reviewed baseline](../profiles/versions.json) and uploads only `changes.txt`. It cannot edit the repository and opens no issues or pull requests. The report flags missing and disabled IDs and version changes. WinGet version labels are sorted numerically, so check unusual release channels manually.
+
+To reproduce locally, download the four indexes listed above and run `python scripts/check_profile_catalog.py DIRECTORY --report changes.txt`. No report is treated as valid if the download or parsing fails.
+
+## Picker equivalence
+
+The page accepts only a known system and a list of distinct catalog IDs. Captures and link fragments are data. Only validated IDs appear in the command or script. The Python script calls the planner on the destination machine, where installed versions and privileges are known. It hands that plan to the same confirmation and revalidation path as the CLI. The browser never executes an installer.
+
+The offline tests run the actual picker JavaScript in Node. They execute each generated Python script with a test inventory and intercept its handoff before installation. Plan JSON is compared in full across three managers, all repository profiles, all four picker kits, the entire catalog and 500 seeded random selections. The browser check also opens a saved, inventory-free copy and exercises keyboard controls, dark mode and malformed fragments at 402 × 874.
