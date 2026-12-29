@@ -23,7 +23,7 @@ import yaml
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.core.installer import get_installer
-from src.core.profiles import READY, plan, read_document
+from src.core.profiles import CATALOG, READY, plan, read_document
 
 # Configure logging
 logging.basicConfig(
@@ -112,7 +112,16 @@ class KoalasForgeServer:
         if html_path.exists():
             with open(html_path, 'r') as f:
                 content = f.read()
-            return web.Response(text=content, content_type='text/html')
+            # Send the same fixed inventory regardless of what is later pasted.
+            snapshot = await asyncio.to_thread(plan, {'packages': list(CATALOG)})
+            data = {'plan': snapshot, 'ready': {key: read_document(key) for key in READY}}
+            content = content.replace('<!--PLAN_DATA-->', json.dumps(data).replace('<', r'\u003c'))
+            return web.Response(text=content, content_type='text/html', headers={
+                'Cache-Control': 'no-store',
+                'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; "
+                                           "style-src 'unsafe-inline'; connect-src 'none'; "
+                                           "form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+            })
         else:
             return web.Response(text="Koala's Forge interface not found", status=404)
 

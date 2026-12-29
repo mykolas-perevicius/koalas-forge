@@ -16,6 +16,8 @@
     "libreoffice":{"apt": "libreoffice",  "cask": "libreoffice",   "winget": "TheDocumentFoundation.LibreOffice"},
     "keepassxc":  {"apt": "keepassxc",    "cask": "keepassxc",     "winget": "KeePassXCTeam.KeePassXC"},
     "hexyl":      {"apt": "hexyl",       "brew": "hexyl",         "winget": "sharkdp.hexyl"},
+    "duf":        {"apt": "duf",         "brew": "duf",           "winget": "muesli.duf"},
+    "sd":         {"apt": "sd",          "brew": "sd",            "winget": "chmln.sd"},
     "hyperfine":  {"apt": "hyperfine",   "brew": "hyperfine",     "winget": "sharkdp.hyperfine"},
     "fd":         {"apt": "fd-find",     "brew": "fd",            "winget": "sharkdp.fd"},
     "tree":       {"apt": "tree",         "brew": "tree",          "winget": "GnuWin32.Tree"},

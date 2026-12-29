@@ -33,9 +33,22 @@ Only the last command can install anything. Review the displayed commands and ty
 ./koala plan my-apps.json
 ```
 
-Copy the profile to the new machine and plan there. Capture writes only a format version and recognized IDs from the [27-app portable catalog](profiles/catalog.json). Unrecognized apps, raw package output, versions, paths, account information and settings are excluded. Check the app list before sharing it. Omit the filename to print JSON. Capture refuses to overwrite a file.
+Copy the profile to the new machine and plan there. Capture writes only a format version and recognized IDs from the [29-app portable catalog](profiles/catalog.json). Unrecognized apps, raw package output, versions, paths, account information and settings are excluded. Check the app list before sharing it. Omit the filename to print JSON. Capture refuses to overwrite a file.
 
 A minimal custom profile is `{"version":1,"packages":["git","jq"]}`. Profiles express intent across operating systems. A saved **plan** includes machine-specific commands. Keep it local. See [catalog sources, check dates and platform limits](docs/profiles.md).
+
+## Compare computers and undo a run
+
+```sh
+./koala doctor web-developer
+./koala diff laptop.json desktop.json --target linux -o missing.json
+./koala plan missing.json
+./koala undo
+```
+
+- **Doctor** checks the named profile, or all portable apps by default. It explains missing and outdated apps and shows when an earlier executable in PATH hides another copy. Suggested commands are for review only. The old `doctor --fix` option is gone.
+- **Diff** starts from the first capture and adds only IDs missing from it that have a match on the target. Extras stay installed. Use `--target linux`, `macos` or `windows` for the first computer. The default is the current OS. For a different OS, availability is based on the mapping table. Run plan on the destination for a live check. Unmatched IDs go to stderr. Omit `-o` to print the JSON.
+- **Undo** shows removal commands and asks before running them. Only verified new installs from the last confirmed apply qualify. A no-change replay leaves that record intact. Use `./koala undo hexyl` for a subset. Earlier apps, upgrades and dependencies are excluded. Undo is separate from classic installs and snapshots.
 
 ## Browser and classic CLI setup
 
@@ -92,7 +105,7 @@ CLI state lives under `~/.koalas-forge`. Use `./koala privacy disable` to stop n
 
 ## Local web interfaces
 
-- Run `./launch.sh` and open [localhost:8080](http://localhost:8080). Use `--port 3000 --ws-port 8766` to change the ports. Choose a starter or open a capture and click **Review plan**. The page calls the same planner as the CLI. Save actionable plans and run `./koala apply path/to/plan.json` in your terminal. Wizard and expert selections use the same preview. Their sample sizes and suggestions are illustrative. Saved browser selections and classic CLI exports are different formats.
+- Run `./launch.sh` and open [localhost:8080](http://localhost:8080). Use `--port 3000 --ws-port 8766` to change the ports. Choose a starter and click **Review plan**, or paste JSON and click **Preview capture**. The page loads a planning snapshot for the server computer once. Matching happens inside the page, with no network requests or browser storage for pasted text. Reload to refresh the snapshot. Save actionable plans and run `./koala apply path/to/plan.json` in your terminal. Wizard and expert selections use the same preview. Their sample sizes and suggestions are illustrative. Saved browser selections and classic CLI exports are different formats.
 - Stop that server with Ctrl+C before running `./koala dashboard` on port 8080. This separate experimental page lists the catalog. Its install and uninstall buttons invoke real CLI operations. Quick command examples must be run in a terminal.
 
 Keep both servers local. The preview server also exposes package-changing API routes. Close it when finished.
@@ -108,4 +121,4 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q tests
 ```
 
-After Python dependencies are present the suite works offline on Linux. It uses temporary home directories, fake package managers and local HTTP requests. It installs no apps and needs no sudo. GitHub Actions runs this suite on Ubuntu. macOS and Windows run the offline profile tests and read-only native plan and capture checks with no app installs. Run the portable suite with `python -S -m unittest discover -s tests -p test_profiles.py`. For local diagnostics, `./koala self-test --quick` runs a smaller set of built-in checks.
+After Python dependencies are present the suite works offline on Linux. It uses temporary home directories, fake package managers and local HTTP requests. It installs no apps and needs no sudo. GitHub Actions runs this suite on Ubuntu. The separate hosted profile jobs on Ubuntu, macOS and Windows install small tools for real, check replay, failure, resume and undo, then exchange allowlisted captures for read-only comparisons. Run the portable suite with `python -S -m unittest discover -s tests -p test_profiles.py`. For local diagnostics, `./koala self-test --quick` runs a smaller set of built-in checks.

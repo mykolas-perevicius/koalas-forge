@@ -952,12 +952,41 @@
         .plan-step [data-action="upgrade"] { background: var(--sky); }
         .plan-step code { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
         #planNext { margin-top: 1rem; }
+        .header-tools { display: flex; justify-content: flex-end; gap: .75rem; align-items: center; }
+        .header-tools .theme-toggle { position: static; width: 42px; height: 42px; }
+        .header::before { pointer-events: none; }
+        .paste-box { margin-top: 1.2rem; border-top: 1px solid var(--moss); padding-top: 1rem; }
+        .paste-box label { display: block; font-weight: 650; }
+        .paste-box textarea { display: block; width: 100%; background: var(--bg-primary); color: inherit;
+            border: 1px solid var(--moss); border-radius: 8px; font: 1rem monospace;
+            margin: .65rem 0; padding: .8rem; resize: vertical; }
+        .paste-box p { font-size: .9rem; margin-bottom: .7rem; }
+        #pasteError { color: var(--text-primary); font-weight: bold; }
+        .plan-step > div, #planNext { overflow-wrap: anywhere; min-width: 0; }
+        .action-bar[hidden] { display: none; }
+        @media (max-width: 600px) {
+            .header { padding: .6rem 1rem 1rem; }
+            .header h1 { font-size: 1.65rem; gap: .4rem; }
+            .header p { font-size: .95rem; }
+            .koala-icon { font-size: 2.25rem; }
+            .container { padding: 1rem 1rem 11rem; }
+            .setup-plan, .wizard-container, .expert-container, .modal-content { padding: 1rem; }
+            .setup-plan h2, .wizard-step h2 { font-size: 1.3rem; }
+            .plan-tools { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+            .plan-tools select { grid-column: 1 / -1; width: 100%; }
+            .btn { padding: .75rem .6rem; font-size: .92rem; min-height: 44px; }
+            .action-bar { gap: .4rem; padding: .75rem; }
+            .action-buttons { gap: .4rem; }
+            .plan-step { grid-template-columns: 5.5rem minmax(0,1fr); gap: .5rem; }
+            .plan-step code { font-size: .85rem; }
+            .modal-content { max-height: 88vh; }
+        }
     </style>
 </head>
 <body>
     <!-- Header -->
     <div class="header">
-        <div style="position: absolute; top: 1.5rem; right: 1.5rem; display: flex; gap: 1rem;">
+        <div class="header-tools">
             <button class="profile-btn" onclick="openProfileModal()" title="Manage profiles">
                 📁 Profiles
             </button>
@@ -987,6 +1016,15 @@
                 <button class="btn btn-primary" id="reviewPlan">Review plan</button>
                 <button class="btn btn-secondary" id="openProfile">Open profile</button>
                 <input type="file" accept=".json" id="profileFile" hidden>
+            </div>
+            <div class="paste-box">
+                <label for="captureText">Paste a capture</label>
+                <textarea id="captureText" rows="3" autocomplete="off" autocorrect="off"
+                    autocapitalize="off" spellcheck="false" aria-describedby="pasteHint"
+                    placeholder='{"version":1,"packages":["git","jq"]}'></textarea>
+                <p id="pasteHint">Checked on this page only. Reload to refresh the computer’s package list.</p>
+                <p id="pasteError" role="alert"></p>
+                <button class="btn btn-primary" id="reviewPaste">Preview capture</button>
             </div>
         </section>
         <div class="mode-toggle">
@@ -1160,7 +1198,7 @@
     </div>
 
     <!-- Action Bar -->
-    <div class="action-bar">
+    <div class="action-bar" hidden>
         <div class="selection-info">
             <div style="margin-bottom: 0.5rem;">
                 <span id="selectedCount">0</span> apps selected
@@ -1229,13 +1267,13 @@
         </div>
     </div>
 
+    <script id="planData" type="application/json"><!--PLAN_DATA--></script>
     <script>
         // Global state
         let selectedApps = new Set();
         let selectedPresets = new Set();
         let wizardSelections = new Set();
         let currentCategory = 'all';
-        let installedApps = new Set(); // Apps already installed on the system
         let profiles = []; // Saved profiles
 
         // Sample app data - This will be loaded from the server
@@ -1616,7 +1654,6 @@
             loadProfiles();
             loadApps();
             setupEventListeners();
-            checkInstalledApps();
         });
 
         function setupEventListeners() {
@@ -1846,6 +1883,7 @@
             document.getElementById('selectedCount').textContent = selectedApps.size;
             const installBtn = document.getElementById('installBtn');
             installBtn.disabled = selectedApps.size === 0;
+            document.querySelector('.action-bar').hidden = installBtn.disabled;
 
             // Calculate disk space
             calculateDiskSpace();
@@ -2013,17 +2051,38 @@
             alert(`Settings for ${appId} - Coming soon! This will allow you to:\n- Choose installation location\n- Configure app-specific options\n- View dependencies`);
         }
 
-        function checkInstalledApps() {
-            // This will call the backend to check which apps are already installed
-            // For now, simulating with random data
-            fetch('/api/installed-apps')
-                .then(response => response.json())
-                .then(data => {
-                    installedApps = new Set(data.installed);
-                    // Update app cards to show installed status
-                })
-                .catch(err => console.log('Could not fetch installed apps:', err));
+        const snapshot = JSON.parse(document.getElementById('planData').textContent);
+        const catalog = new Map(snapshot.plan.steps.map(row => [row.id, row]));
+
+        function localPlan(source) {
+            if (typeof source === 'string') source = snapshot.ready[source];
+            if (!Array.isArray(source?.packages) || source.packages.length > 256 ||
+                (source.version !== undefined && source.version !== 1) ||
+                Object.keys(source).some(key => !['packages', 'version'].includes(key)) ||
+                !source.packages.every(id => typeof id === 'string' && /^[a-z0-9][a-z0-9@.+_-]{0,79}$/.test(id))) {
+                throw new Error('Invalid profile');
+            }
+            const packages = [...new Set(source.packages)];
+            const steps = packages.map(id => catalog.get(id) || {
+                id, package: null, action: 'cannot-do', argv: [], command: null, reason: 'No catalog mapping'
+            });
+            return {version: 1, manager: snapshot.plan.manager, profile: {version: 1, packages}, steps};
         }
+
+        const paste = document.getElementById('captureText');
+        document.getElementById('reviewPaste').onclick = () => {
+            const warning = document.getElementById('pasteError');
+            warning.textContent = '';
+            try {
+                const data = JSON.parse(paste.value);
+                if (!Array.isArray(data?.packages)) throw new Error();
+                const result = localPlan(data);
+                paste.value = '';
+                displayPlan(result);
+            } catch {
+                warning.textContent = 'Paste the JSON from koala capture, including the packages list.';
+            }
+        };
 
         const profileFile = document.getElementById('profileFile');
         document.getElementById('reviewPlan').onclick = () => previewPlan(document.getElementById('starter').value);
@@ -2036,7 +2095,7 @@
                 if (file.size > 262144) throw new Error();
                 const data = JSON.parse(await file.text());
                 if (!Array.isArray(data?.packages)) throw new Error();
-                previewPlan({version: data.version, packages: data.packages});
+                previewPlan(data);
             } catch {
                 alert('Choose a JSON profile under 256 KiB.');
             }
@@ -2046,55 +2105,46 @@
             if (selectedApps.size) previewPlan({packages: Array.from(selectedApps)});
         }
 
-        let previewNumber = 0;
-        async function previewPlan(source) {
-            const number = ++previewNumber;
+        function previewPlan(source) {
+            displayPlan(localPlan(source));
+        }
+
+        function displayPlan(result) {
             const log = document.getElementById('installLog');
             const status = document.getElementById('planStatus');
             const next = document.getElementById('planNext');
             log.replaceChildren();
-            next.hidden = true;
-            status.textContent = 'Checking installed packages…';
             document.getElementById('installModal').classList.add('active');
-            try {
-                const response = await fetch('/api/plan', {
-                    method: 'POST', headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(source)
-                });
-                const result = await response.json();
-                if (number !== previewNumber) return;
-                if (!response.ok) throw new Error(result.error);
-                status.textContent = result.manager + ' · ' + result.steps.length + ' apps · No software was installed.';
-                for (const row of result.steps) {
-                    const entry = document.createElement('div');
-                    entry.className = 'plan-step';
-                    const badge = document.createElement('strong');
-                    badge.dataset.action = row.action;
-                    badge.textContent = row.action;
-                    const detail = document.createElement('div');
-                    detail.textContent = row.id;
-                    const command = document.createElement(row.command ? 'code' : 'small');
-                    command.textContent = row.command || 'No command (' + row.reason + ')';
-                    if (!row.command) detail.append(document.createElement('br'));
-                    detail.append(command);
-                    entry.append(badge, detail);
-                    log.append(entry);
-                }
-                next.hidden = !result.steps.some(row => row.command);
-                document.getElementById('savePlan').onclick = () => {
-                    const link = document.createElement('a');
-                    link.href = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}));
-                    link.download = 'plan.json';
-                    link.click();
-                    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-                };
-            } catch (error) {
-                if (number === previewNumber) status.textContent = error.message || 'Cannot preview this profile.';
+            status.textContent = result.manager + ' · ' + result.steps.length + ' apps · No software was installed.';
+            for (const row of result.steps) {
+                const entry = document.createElement('div');
+                entry.className = 'plan-step';
+                const badge = document.createElement('strong');
+                badge.dataset.action = row.action;
+                badge.textContent = row.action;
+                const detail = document.createElement('div');
+                detail.textContent = row.id;
+                const command = document.createElement(row.command ? 'code' : 'small');
+                command.textContent = row.command || 'No command (' + row.reason + ')';
+                if (!row.command) detail.append(document.createElement('br'));
+                detail.append(command);
+                entry.append(badge, detail);
+                log.append(entry);
             }
+            next.hidden = !result.steps.some(row => row.command);
+            document.getElementById('savePlan').onclick = () => {
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}));
+                link.download = 'plan.json';
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+            };
         }
 
         function closeInstallModal() {
             document.getElementById('installModal').classList.remove('active');
+            document.getElementById('installLog').replaceChildren();
+            document.getElementById('savePlan').onclick = null;
         }
     </script>
 </body>

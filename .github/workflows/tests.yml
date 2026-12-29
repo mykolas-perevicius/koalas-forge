@@ -44,8 +44,8 @@ jobs:
       - name: Refresh Ubuntu candidates
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq
-      - name: Install twice, reject a command and resume
-        run: python -S scripts/live_profiles.py live
+      - name: Install twice, reject a command, resume, capture and undo
+        run: python -u -S scripts/live_profiles.py live
       - uses: actions/upload-artifact@v4
         with:
           name: capture-${{ runner.os }}

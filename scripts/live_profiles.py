@@ -62,6 +62,9 @@ def live():
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / 'tiny.json'
         choices = ['hexyl', 'hyperfine', 'fd', 'bat', 'ripgrep', 'jq']
+        if MANAGER == 'brew':
+            # Intel bottles avoid building Rust from source on hosted macOS.
+            choices = ['hexyl', 'duf', 'sd', 'tree']
         path.write_text(json.dumps({'packages': choices}))
         rows = read('plan', path, '--json')['steps']
         print('Candidates:', [(r['id'], r['action'], r['reason']) for r in rows])
@@ -89,6 +92,17 @@ def live():
         Path(f'{MANAGER}.json').write_text(json.dumps(result))
         print(f'Confirmed failure, resume and capture on {MANAGER}')
 
+        # The first tool was present before the second apply and must survive.
+        rejected = subprocess.run([*CLI, 'undo', first['id']], input=b'yes\n', capture_output=True)
+        assert rejected.returncode == 1 and b'Refusing' in rejected.stderr
+        declined = subprocess.run([*CLI, 'undo'], input=b'n\n', capture_output=True)
+        assert declined.returncode == 1 and b'[y/N]' in declined.stdout
+        assert read('capture') == result
+        undone = subprocess.run([*CLI, 'undo'], input=b'yes\n', capture_output=True, timeout=180)
+        assert undone.returncode == 0, 'Confirmed undo failed'
+        assert read('capture') == once, 'Undo changed the original inventory'
+        print('Undo refused the earlier tool, respected cancellation and restored the previous capture')
+
 
 def cross():
     for other in sorted(set(SYSTEMS.values()) - {MANAGER}):
@@ -97,6 +111,10 @@ def cross():
         assert doc['manager'] == MANAGER
         assert doc['profile'] == json.loads(path.read_bytes())
         assert doc['steps'] and any(row['action'] != 'cannot-do' for row in doc['steps'])
+        delta = read('diff', Path('captures') / (MANAGER + '.json'), path)
+        current = json.loads((Path('captures') / (MANAGER + '.json')).read_bytes())
+        assert delta['packages'] == [r['id'] for r in doc['steps']
+                                     if r['id'] not in current['packages'] and r['action'] != 'cannot-do']
         print(f'{other} -> {MANAGER}:', [(row['id'], row['action']) for row in doc['steps']])
         Path(f'{other}-to-{MANAGER}.json').write_text(json.dumps(doc, indent=2))
 
