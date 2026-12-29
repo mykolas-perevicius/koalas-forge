@@ -21,11 +21,12 @@ jobs:
           bash -n scripts/error_handler.sh
 
   profiles:
-    name: Read-only profiles on ${{ matrix.os }}
+    name: Live profiles on ${{ matrix.os }}
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -39,3 +40,49 @@ jobs:
         run: python -S -m unittest discover -s tests -p test_profiles.py
       - name: Plan and capture with the runner's package manager
         run: python -S scripts/profile_smoke.py
+
+      - name: Refresh Ubuntu candidates
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq
+      - name: Install twice, reject a command and resume
+        run: python -S scripts/live_profiles.py live
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capture-${{ runner.os }}
+          path: |
+            apt.json
+            brew.json
+            winget.json
+          if-no-files-found: error
+          retention-days: 7
+
+  cross-plan:
+    needs: profiles
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: capture-*
+          path: captures
+          merge-multiple: true
+      - name: Refresh Ubuntu candidates
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq
+      - run: python -S scripts/live_profiles.py cross
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plans-${{ runner.os }}
+          path: '*-to-*.json'
+          if-no-files-found: error
+          retention-days: 7

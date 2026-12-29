@@ -33,7 +33,7 @@ Only the last command can install anything. Review the displayed commands and ty
 ./koala plan my-apps.json
 ```
 
-Copy the profile to the new machine and plan there. Capture writes only a format version and recognized IDs from the [24-app portable catalog](profiles/catalog.json). Unrecognized apps, raw package output, versions, paths, account information and settings are excluded. Check the app list before sharing it. Omit the filename to print JSON. Capture refuses to overwrite a file.
+Copy the profile to the new machine and plan there. Capture writes only a format version and recognized IDs from the [27-app portable catalog](profiles/catalog.json). Unrecognized apps, raw package output, versions, paths, account information and settings are excluded. Check the app list before sharing it. Omit the filename to print JSON. Capture refuses to overwrite a file.
 
 A minimal custom profile is `{"version":1,"packages":["git","jq"]}`. Profiles express intent across operating systems. A saved **plan** includes machine-specific commands. Keep it local. See [catalog sources, check dates and platform limits](docs/profiles.md).
 

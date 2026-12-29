@@ -1,6 +1,6 @@
 # Portable profiles
 
-The [catalog](../profiles/catalog.json) maps each portable ID to a package on each system. Profiles request each app once, in list order. The following indexes were checked on **2026-12-29 UTC**. All 24 apps had a matching entry in each system's catalog, including all four starter profiles.
+The [catalog](../profiles/catalog.json) maps each portable ID to a package on each system. Profiles request each app once, in list order. The following indexes were checked on **2026-12-29 UTC**. All 27 apps had a matching entry in each system's catalog, including all four starter profiles.
 
 | Manager | Source | What was checked |
 | --- | --- | --- |
