@@ -63,7 +63,7 @@ class TestWSLDetection:
 
     def test_wsl_detect_proc_version(self):
         """Test WSL detection via /proc/version"""
-        with patch('pathlib.Path.exists') as mock_exists:
+        with patch('pathlib.Path.exists', autospec=True) as mock_exists:
             with patch('builtins.open', mock_open(read_data='Linux version 5.10.16.3-microsoft-standard-WSL2')):
                 mock_exists.return_value = True
                 is_wsl_detected, wsl_version = PlatformDetector._detect_wsl()
@@ -84,7 +84,7 @@ class TestWSLDetection:
         def mock_exists(path):
             return str(path) == "/run/WSL"
 
-        with patch.object(Path, 'exists', side_effect=mock_exists):
+        with patch.object(Path, 'exists', autospec=True, side_effect=mock_exists):
             is_wsl_detected, wsl_version = PlatformDetector._detect_wsl()
             assert is_wsl_detected is True
             assert wsl_version == 2
@@ -94,7 +94,7 @@ class TestWSLDetection:
         def mock_exists(path):
             return str(path) == "/proc/sys/fs/binfmt_misc/WSLInterop"
 
-        with patch.object(Path, 'exists', side_effect=mock_exists):
+        with patch.object(Path, 'exists', autospec=True, side_effect=mock_exists):
             is_wsl_detected, wsl_version = PlatformDetector._detect_wsl()
             assert is_wsl_detected is True
             assert wsl_version == 2
@@ -162,7 +162,7 @@ VERSION_ID="22.04"
 
     def test_detect_distro_fallback(self):
         """Test fallback distribution detection"""
-        with patch('pathlib.Path.exists') as mock_exists:
+        with patch('pathlib.Path.exists', autospec=True) as mock_exists:
             # /etc/os-release doesn't exist
             def exists_side_effect(path):
                 if '/etc/debian_version' in str(path):

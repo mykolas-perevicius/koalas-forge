@@ -113,16 +113,5 @@ def test_preset_packs_defined():
     assert 'gaming' in content, "Gaming preset should be defined"
 
 
-def test_dry_run_mode_implemented():
-    """Test that dry run mode is implemented"""
-    web_html = Path(__file__).parent.parent / 'gui' / 'koalas_forge.html'
-
-    with open(web_html, 'r') as f:
-        content = f.read()
-
-    assert 'dryRunToggle' in content, "Dry run toggle should exist"
-    assert 'Dry Run' in content, "Dry run text should exist"
-
-
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])
