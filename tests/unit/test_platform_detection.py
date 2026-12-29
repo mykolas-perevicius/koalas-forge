@@ -160,7 +160,8 @@ VERSION_ID="22.04"
                 assert 'Ubuntu' in name
                 assert version == '22.04'
 
-    def test_detect_distro_fallback(self):
+    @patch('subprocess.run', side_effect=FileNotFoundError('lsb_release'))
+    def test_detect_distro_fallback(self, _lsb_release):
         """Test fallback distribution detection"""
         with patch('pathlib.Path.exists', autospec=True) as mock_exists:
             # /etc/os-release doesn't exist
