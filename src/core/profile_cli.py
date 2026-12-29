@@ -9,11 +9,21 @@ import subprocess
 import sys
 import tempfile
 
+from . import diagnostics, receipts
 from .profiles import (InventoryError, READY, capture, inventory, plan, profile,
                        query, read_document, render)
 
 
 def add_commands(commands):
+    doctor = commands.add_parser('doctor', help='Read-only app and PATH diagnostics')
+    doctor.add_argument('profile', nargs='?', help='Limit checks to a profile')
+    diff = commands.add_parser('diff', help='Add missing apps to the first computer')
+    diff.add_argument('current')
+    diff.add_argument('desired')
+    diff.add_argument('--target', choices=diagnostics.TARGETS, help='Destination OS (default: this OS)')
+    diff.add_argument('-o', '--output', default='-', help='New profile file or - for stdout')
+    undo = commands.add_parser('undo', help='Remove only newly installed apps from the last apply')
+    undo.add_argument('packages', nargs='*', help='Optional subset of portable IDs')
     options = 'Ready profiles: ' + ', '.join(READY)
     preview = commands.add_parser('plan', help='Preview a profile', description=options)
     preview.add_argument('profile', help='Ready name or JSON profile')
@@ -72,6 +82,7 @@ def apply_document(document, resume=False):
     key = hashlib.sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()
     directory = Path.home() / '.koalas-forge' / 'apply'
     checkpoint = directory / (key + '.json')
+    last = directory / 'last.json'
     with exclusive(directory):
         current = plan(source)
         if resume:
@@ -79,6 +90,9 @@ def apply_document(document, resume=False):
                 raise ValueError('No unfinished run for this profile')
             progress = json.loads(checkpoint.read_bytes())
             original = progress['plan']
+            receipt = json.loads(last.read_bytes())
+            if receipt.get('undone') or progress.get('run') != receipt['run']:
+                raise ValueError('This run was undone or superseded. Review a fresh plan.')
             if saved and original != document:
                 raise ValueError('Saved plan does not match the interrupted run')
         else:
@@ -112,11 +126,20 @@ def apply_document(document, resume=False):
             if answer.strip().lower() not in ('y', 'yes'):
                 print('Cancelled. No commands ran.', file=sys.stderr)
                 return 1
+            if not resume:
+                receipt = receipts.start_receipt(current)
+                progress['run'] = receipt['run']
+                write_atomic(last, receipt)
             write_atomic(checkpoint, progress)
             for row in pending:
                 print(row['command'], flush=True)
                 try:
+                    receipts.check_absent(row, receipt)
                     execute(row, current['manager'])
+                    if row['action'] == 'install':
+                        app = row['id']
+                        receipt['installed'][app] = receipts.identity(app, current['manager'])
+                        write_atomic(last, receipt)
                 except (InventoryError, OSError, KeyboardInterrupt):
                     print('Stopped. Use apply with the same input and --resume.', file=sys.stderr)
                     raise
@@ -129,8 +152,26 @@ def apply_document(document, resume=False):
 
 def run(args):
     try:
-        if args.command == 'capture':
-            text = json.dumps(capture(), indent=2)
+        if args.command == 'doctor':
+            print(diagnostics.doctor(read_document(args.profile) if args.profile else None))
+            return 0
+        if args.command == 'undo':
+            directory = Path.home() / '.koalas-forge' / 'apply'
+            last = directory / 'last.json'
+            with exclusive(directory):
+                if not last.is_file():
+                    raise ValueError('No recorded apply to undo.')
+                return receipts.undo(json.loads(last.read_bytes()), args.packages,
+                                     lambda data: write_atomic(last, data))
+        if args.command in ('capture', 'diff'):
+            if args.command == 'capture':
+                result = capture()
+            else:
+                result, rejected = diagnostics.diff(read_document(args.current),
+                                                    read_document(args.desired), args.target)
+                for app, reason in rejected.items():
+                    print(f'No match for {app}: {reason}', file=sys.stderr)
+            text = json.dumps(result, indent=2)
             if args.output == '-':
                 print(text)
             else:

@@ -1,5 +1,7 @@
 """Standard-library, offline tests. No access to native managers or user state."""
 import copy
+from argparse import Namespace
+from src.core import diagnostics
 import json
 import os
 from pathlib import Path
@@ -42,6 +44,9 @@ class Profiles(unittest.TestCase):
                 current = self.installed.get(name, '(none)')
                 candidate = self.candidates.get(name, '(none)')
                 text += f'{name}:\n  Installed: {current}\n  Candidate: {candidate}\n'
+        elif cmd[:2] == ['dpkg', '--remove']:
+            self.actions.append(cmd)
+            del self.installed[cmd[-1]]
         elif cmd[0] == 'dpkg':
             code = int(int(cmd[2]) >= int(cmd[4]))
         elif cmd[0] == 'apt-get':
@@ -172,3 +177,89 @@ class Profiles(unittest.TestCase):
             self.assertEqual(p.capture()['packages'], ['git'])
         self.assertEqual(rows[0]['action'], 'upgrade')
         self.assertEqual(rows[1]['argv'][:5], ['winget', 'install', '--id', 'Mozilla.Firefox', '--exact'])
+
+    def test_doctor_reports_commands_and_shadow_without_mutation(self):
+        tools = [self.home / 'bin' / 'git', self.home / 'other' / 'git']
+        with patch.object(diagnostics, 'binaries', side_effect=lambda cmd: tools if cmd == 'git' else []):
+            text = diagnostics.doctor(self.source)
+        self.assertIn('Outdated', text)
+        self.assertIn('Missing from', text)
+        self.assertIn('Shadowed', text)
+        self.assertIn(str(tools[1].parent), text)
+        for row in p.plan(self.source)['steps']:
+            if row['argv']:
+                self.assertIn(row['command'], text)
+        self.assertFalse(self.actions)
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_diff_omits_extras_duplicates_and_unavailable_apps(self):
+        have = {'packages': ['jq', 'git']}
+        want = {'packages': ['tree', 'tree', 'unknown', 'jq', 'node']}
+        result, rejected = diagnostics.diff(have, want)
+        self.assertEqual(result['packages'], ['tree'])
+        self.assertEqual(set(rejected), {'unknown', 'node'})
+        self.assertFalse(self.actions)
+        result, rejected = diagnostics.diff(have, want, 'windows')
+        self.assertEqual(result['packages'], ['tree', 'node'])
+        self.assertEqual(set(rejected), {'unknown'})
+        self.assertEqual(diagnostics.diff(have, have)[0]['packages'], [])
+
+    def test_capture_file_excludes_planted_private_values(self):
+        fake = ['fake-person-name', '/home/fake-person-name', r'C:\\Users\\fake-person-name',
+                'fake-token-9876', 'FAKE-LICENCE-1111-2222-3333']
+        self.installed.update(dict.fromkeys(fake, '1'))
+        output = self.home / 'capture.json'
+        with patch.dict(os.environ, dict(zip(('USER', 'HOME', 'USERPROFILE', 'TOKEN', 'LICENSE_KEY'), fake))):
+            self.assertEqual(cli.run(Namespace(command='capture', output=str(output))), 0)
+        text = output.read_text()
+        for value in fake:
+            self.assertNotIn(value, text)
+        self.assertEqual(json.loads(text), {'version': 1, 'packages': ['git', 'jq']})
+
+    def undo(self, *packages):
+        return cli.run(Namespace(command='undo', packages=list(packages)))
+
+    def test_undo_excludes_skips_upgrades_and_preexisting(self):
+        cli.apply_document({'packages': ['git', 'jq', 'tree']})
+        self.prompt.reset_mock()
+        self.assertEqual(self.undo('git'), 1)
+        self.assertEqual(self.undo('tree', 'jq'), 1)
+        self.assertEqual(self.undo('private-local-app'), 1)
+        self.prompt.assert_not_called()
+        self.prompt.return_value = 'no'
+        self.assertEqual(self.undo(), 1)
+        self.assertIn('tree', self.installed)
+        self.prompt.return_value = 'yes'
+        self.assertEqual(self.undo(), 0)
+        self.assertEqual(self.actions[-1], ['dpkg', '--remove', 'tree'])
+        self.assertEqual(self.installed, {'git': '2', 'jq': '2', 'private-local-app': '3'})
+        self.assertEqual(self.undo(), 1)
+
+    def test_undo_only_latest_run_and_rechecks_after_prompt(self):
+        cli.apply_document({'packages': ['tree']})
+        cli.apply_document({'packages': ['bat']})
+        self.assertEqual(self.undo('tree'), 1)
+
+        def replaced(prompt):
+            self.installed['bat'] = '9'
+            return 'yes'
+
+        self.prompt.side_effect = replaced
+        self.assertEqual(self.undo(), 1)
+        self.assertIn('bat', self.installed)
+        self.assertEqual(len(self.actions), 2)
+
+    def test_undo_partial_resume_does_not_claim_failed_steps(self):
+        self.failure = 'bat'
+        source = {'packages': ['tree', 'bat']}
+        self.assertRaises(p.InventoryError, cli.apply_document, source)
+        self.assertEqual(self.undo('bat'), 1)
+        self.failure = None
+        cli.apply_document(source, resume=True)
+        self.assertEqual(self.undo(), 0)
+        self.assertEqual([cmd[-1] for cmd in self.actions[-2:]], ['bat', 'tree'])
+
+    def test_preexisting_receipt_entry_is_never_removable(self):
+        receipt = {'manager': 'apt', 'installed': {'git': ['git', '1', None]}, 'before': ['git']}
+        self.assertRaises(ValueError, cli.receipts.removal, 'git', receipt)
+        self.process.assert_not_called()
