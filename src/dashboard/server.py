@@ -7,6 +7,8 @@ Serves web interface and API endpoints
 import asyncio
 import json
 import os
+import sys
+from src.core.installer import get_installer
 import subprocess
 import webbrowser
 from pathlib import Path
@@ -22,6 +24,9 @@ class DashboardHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         """Handle GET requests"""
+        if not self.local_host():
+            self.send_error(403)
+            return
         if self.path == '/api/status':
             self.send_json_response(self.get_system_status())
         elif self.path == '/api/packages':
@@ -35,28 +40,39 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         elif self.path == '/' or self.path == '/index.html':
             self.serve_dashboard()
         else:
-            super().do_GET()
+            self.send_error(404)
+
+    def local_host(self):
+        return self.headers.get('Host', '').split(':')[0] in ('localhost', '127.0.0.1')
 
     def do_POST(self):
-        """Handle POST requests"""
-        if self.path == '/api/install':
-            content_length = int(self.headers['Content-Length'])
-            post_data = self.rfile.read(content_length)
-            data = json.loads(post_data)
-            result = self.install_package(data.get('package'))
-            self.send_json_response(result)
-        elif self.path == '/api/uninstall':
-            content_length = int(self.headers['Content-Length'])
-            post_data = self.rfile.read(content_length)
-            data = json.loads(post_data)
-            result = self.uninstall_package(data.get('package'))
-            self.send_json_response(result)
+        if not self.local_host():
+            self.send_error(403)
+            return
+        if self.path not in ('/api/install', '/api/uninstall'):
+            self.send_error(404)
+            return
+        expected = f"http://{self.headers.get('Host')}"
+        if (self.headers.get('Origin', expected) != expected or
+                self.headers.get_content_type() != 'application/json'):
+            self.send_error(403)
+            return
+        try:
+            size = int(self.headers.get('Content-Length', 0))
+            if not 0 < size <= 4096:
+                raise ValueError
+            package = json.loads(self.rfile.read(size))['package']
+            if not isinstance(package, str) or not get_installer().get_package(package):
+                raise ValueError
+        except (KeyError, TypeError, ValueError):
+            self.send_error(400, "Invalid package")
+            return
+        self.send_json_response(self.change_package(self.path[5:], package))
 
     def send_json_response(self, data: Dict):
         """Send JSON response"""
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
-        self.send_header('Access-Control-Allow-Origin', '*')
         self.end_headers()
         self.wfile.write(json.dumps(data).encode())
 
@@ -77,7 +93,7 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         """Get system status"""
         try:
             result = subprocess.run(
-                ['./koala', 'status'],
+                [sys.executable, './koala', 'status'],
                 capture_output=True,
                 text=True,
                 timeout=5
@@ -91,67 +107,25 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             return {'status': 'error', 'version': '1.9.0'}
 
     def get_packages(self) -> Dict:
-        """Get all available packages"""
-        try:
-            result = subprocess.run(
-                ['./koala', 'list'],
-                capture_output=True,
-                text=True,
-                timeout=10
-            )
-            # Parse output to extract packages
-            lines = result.stdout.split('\n')
-            packages = []
-            current_category = None
-
-            for line in lines:
-                if line and not line.startswith(' '):
-                    # Category line
-                    if '(' in line:
-                        current_category = line.split('(')[0].strip()
-                elif line.strip().startswith('•') or line.strip().startswith('-'):
-                    # Package line
-                    pkg_name = line.strip().lstrip('•-').strip()
-                    if pkg_name and current_category:
-                        packages.append({
-                            'name': pkg_name.split()[0],
-                            'category': current_category,
-                            'installed': False
-                        })
-
-            return {'packages': packages, 'total': len(packages)}
-        except Exception as e:
-            return {'error': str(e), 'packages': []}
+        packages = [{'name': pkg.package, 'category': pkg.category}
+                    for pkg in get_installer().list_packages()]
+        return {'packages': packages, 'total': len(packages)}
 
     def get_installed_packages(self) -> Dict:
-        """Get installed packages"""
-        try:
-            result = subprocess.run(
-                ['./koala', 'list', '--installed'],
-                capture_output=True,
-                text=True,
-                timeout=30
-            )
-            # Parse the output
-            lines = result.stdout.split('\n')
-            installed = []
+        installer = get_installer()
 
-            for line in lines:
-                if '✅' in line:
-                    # Extract package name
-                    parts = line.split('✅')[-1].strip().split()
-                    if parts:
-                        installed.append(parts[0])
+        async def installed_ids():
+            return [pkg.package for pkg in installer.list_packages()
+                    if await installer.is_installed(pkg.package)]
 
-            return {'installed': installed, 'count': len(installed)}
-        except Exception as e:
-            return {'error': str(e), 'installed': []}
+        installed = asyncio.run(installed_ids())
+        return {'installed': installed, 'count': len(installed)}
 
     def get_install_history(self) -> Dict:
         """Get installation history"""
         try:
             result = subprocess.run(
-                ['./koala', 'history', '--limit', '20'],
+                [sys.executable, './koala', 'history', '--limit', '20'],
                 capture_output=True,
                 text=True,
                 timeout=5
@@ -168,44 +142,23 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         return {
             'total_packages': packages.get('total', 0),
             'installed_count': installed.get('count', 0),
-            'categories': 14,
-            'commands': 32,
+            'categories': len(get_installer().get_categories()),
             'version': '1.9.0'
         }
 
-    def install_package(self, package: str) -> Dict:
-        """Install a package"""
+    def change_package(self, action, package):
         try:
             result = subprocess.run(
-                ['./koala', 'install', package, '-y'],
-                capture_output=True,
-                text=True,
-                timeout=60
+                [sys.executable, './koala', action, '-y', '--', package],
+                capture_output=True, text=True, timeout=600
             )
             return {
-                'success': result.returncode == 0,
+                'success': result.returncode == 0 and 'DRY RUN MODE' not in result.stdout,
                 'output': result.stdout,
-                'error': result.stderr
+                'error': result.stderr or result.stdout
             }
-        except Exception as e:
-            return {'success': False, 'error': str(e)}
-
-    def uninstall_package(self, package: str) -> Dict:
-        """Uninstall a package"""
-        try:
-            result = subprocess.run(
-                ['./koala', 'uninstall', package, '-y'],
-                capture_output=True,
-                text=True,
-                timeout=60
-            )
-            return {
-                'success': result.returncode == 0,
-                'output': result.stdout,
-                'error': result.stderr
-            }
-        except Exception as e:
-            return {'success': False, 'error': str(e)}
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return {'success': False, 'error': str(exc)}
 
 
 class DashboardServer:
@@ -221,7 +174,7 @@ class DashboardServer:
         os.chdir(Path(__file__).parent.parent.parent)  # Change to project root
 
         Handler = DashboardHandler
-        self.server = socketserver.TCPServer(("", self.port), Handler)
+        self.server = socketserver.TCPServer(("127.0.0.1", self.port), Handler)
 
         # Start server in a thread
         self.thread = threading.Thread(target=self.server.serve_forever)
@@ -275,7 +228,7 @@ class DashboardServer:
             print(f"⚠️  Could not launch Electron: {e}")
 
 
-async def launch_dashboard(open_browser: bool = True, open_electron: bool = True):
+async def launch_dashboard(open_browser: bool = True, open_electron: bool = False):
     """Launch dashboard in browser and Electron"""
     server = DashboardServer(port=8080)
 

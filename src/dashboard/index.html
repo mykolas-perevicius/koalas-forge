@@ -308,7 +308,7 @@
 
         <div class="stats-grid">
             <div class="stat-card">
-                <div class="stat-number" id="total-packages">250+</div>
+                <div class="stat-number" id="total-packages">…</div>
                 <div class="stat-label">Total Packages</div>
             </div>
             <div class="stat-card">
@@ -318,10 +318,6 @@
             <div class="stat-card">
                 <div class="stat-number" id="categories">14</div>
                 <div class="stat-label">Categories</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-number" id="commands">32</div>
-                <div class="stat-label">Commands</div>
             </div>
         </div>
 
@@ -333,7 +329,6 @@
                 <div class="tab-navigation">
                     <button class="tab active" onclick="switchTab('all')">All Packages</button>
                     <button class="tab" onclick="switchTab('installed')">Installed</button>
-                    <button class="tab" onclick="switchTab('recommended')">Recommended</button>
                 </div>
 
                 <div class="package-list" id="package-list">
@@ -350,7 +345,7 @@
             </div>
 
             <div class="panel">
-                <h2>🎯 Quick Actions</h2>
+                <h2>CLI command examples</h2>
                 <div class="action-buttons">
                     <button class="action-btn" onclick="runCommand('status')">System Status</button>
                     <button class="action-btn" onclick="runCommand('health')">Health Check</button>
@@ -367,17 +362,6 @@
             </div>
         </div>
 
-        <div class="actions-panel">
-            <h2>🚀 Advanced Tools</h2>
-            <div class="action-buttons">
-                <button class="action-btn" onclick="checkDependencies()">Check Dependencies</button>
-                <button class="action-btn" onclick="createSnapshot()">Create Snapshot</button>
-                <button class="action-btn" onclick="syncCloud()">Sync to Cloud</button>
-                <button class="action-btn" onclick="exportPackages()">Export Setup</button>
-                <button class="action-btn" onclick="verifyPackages()">Verify All</button>
-                <button class="action-btn" onclick="cleanupSnapshots()">Cleanup</button>
-            </div>
-        </div>
     </div>
 
     <div id="toast"></div>
@@ -438,6 +422,7 @@
                 const installedFiltered = allPackages.filter(pkg =>
                     installedPackages.includes(pkg.name)
                 );
+                renderPackages(allPackages, 'all-packages');
                 renderPackages(installedFiltered, 'installed-packages');
 
                 // Update count
@@ -502,7 +487,7 @@
                 const result = await response.json();
 
                 if (result.success) {
-                    showToast(`✅ ${packageName} installed successfully!`, 'success');
+                    showToast(`✅ ${packageName} install request completed!`, 'success');
                     addToConsole(result.output);
                     await loadInstalledPackages();
                 } else {
@@ -532,7 +517,7 @@
                 const result = await response.json();
 
                 if (result.success) {
-                    showToast(`✅ ${packageName} uninstalled successfully!`, 'success');
+                    showToast(`✅ ${packageName} uninstall request completed!`, 'success');
                     addToConsole(result.output);
                     await loadInstalledPackages();
                 } else {
@@ -547,15 +532,12 @@
 
         // Show package info
         function showInfo(packageName) {
-            addToConsole(`Fetching info for ${packageName}...`);
             runCommand(`info ${packageName}`);
         }
 
-        // Run command
-        async function runCommand(command) {
-            addToConsole(`Running: koala ${command}`);
-            // This would call the API to run the command
-            showToast(`Executing: ${command}`, 'info');
+        function runCommand(command) {
+            addToConsole(`Run in your terminal: ./koala ${command}`);
+            showToast('Command shown in the console', 'info');
         }
 
         // Tab switching
@@ -577,7 +559,7 @@
         function addToConsole(text) {
             const console = document.getElementById('console');
             const timestamp = new Date().toLocaleTimeString();
-            console.innerHTML += `\n[${timestamp}] ${text}`;
+            console.textContent += `\n[${timestamp}] ${text}`;
             console.scrollTop = console.scrollHeight;
         }
 
@@ -592,40 +574,6 @@
             setTimeout(() => {
                 toast.style.display = 'none';
             }, 3000);
-        }
-
-        // Advanced tools
-        function checkDependencies() {
-            addToConsole('Checking dependencies...');
-            showToast('Checking dependencies...', 'info');
-        }
-
-        function createSnapshot() {
-            const name = prompt('Enter snapshot name:');
-            if (name) {
-                addToConsole(`Creating snapshot: ${name}`);
-                showToast('Creating snapshot...', 'info');
-            }
-        }
-
-        function syncCloud() {
-            addToConsole('Syncing to cloud...');
-            showToast('Syncing to cloud...', 'info');
-        }
-
-        function exportPackages() {
-            addToConsole('Exporting package list...');
-            showToast('Exporting packages...', 'info');
-        }
-
-        function verifyPackages() {
-            addToConsole('Verifying all packages...');
-            showToast('Verification started...', 'info');
-        }
-
-        function cleanupSnapshots() {
-            addToConsole('Cleaning up old snapshots...');
-            showToast('Cleanup started...', 'info');
         }
 
         // Initialize on load

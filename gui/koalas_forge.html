@@ -953,7 +953,7 @@
             <span class="koala-icon">🐨</span>
             Koala's Forge
         </h1>
-        <p>Choose your apps. Click install. Get on with your life.</p>
+        <p>Preview a sample selection. Use the koala CLI to install apps.</p>
     </div>
 
     <!-- Mode Toggle -->
@@ -1022,7 +1022,7 @@
 
                 <div class="wizard-navigation">
                     <button class="btn btn-secondary" onclick="wizardPrev()">← Back</button>
-                    <button class="btn btn-primary" onclick="startInstallation()">Install Selected Apps</button>
+                    <button class="btn btn-primary" onclick="startInstallation()">Preview Selected Apps</button>
                 </div>
             </div>
         </div>
@@ -1135,12 +1135,6 @@
                 <span id="selectedCount">0</span> apps selected
             </div>
             <div style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.9rem;">
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <input type="checkbox" id="dryRunToggle" style="cursor: pointer; width: 20px; height: 20px; accent-color: var(--eucalyptus);">
-                    <label for="dryRunToggle" style="cursor: pointer; color: var(--text-secondary);">
-                        🧪 Dry Run (test without installing)
-                    </label>
-                </div>
                 <div id="diskSpaceInfo" style="padding: 0.5rem; background: var(--bamboo); border-radius: 6px; display: none;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <span style="color: var(--text-secondary);">💾 Disk space needed:</span>
@@ -1154,7 +1148,7 @@
             <button class="btn btn-secondary" onclick="clearSelection()">Clear All</button>
             <button class="btn btn-secondary" onclick="exportConfig()">Export Config</button>
             <button class="btn btn-primary" id="installBtn" onclick="startInstallation()" disabled>
-                Install Selected Apps
+                Preview Selected Apps
             </button>
         </div>
     </div>
@@ -1163,41 +1157,12 @@
     <div class="modal" id="installModal">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title">Installing Applications</h2>
+                <h2 class="modal-title">Selection preview</h2>
                 <button class="close-btn" onclick="closeInstallModal()">×</button>
             </div>
 
-            <div class="progress-container">
-                <div class="progress-bar">
-                    <div class="progress-fill" id="progressFill" style="width: 0%">
-                        <span id="progressPercent">0%</span>
-                    </div>
-                </div>
-                <div class="progress-text" id="progressText">Preparing installation...</div>
-                <div class="timer-info" style="display: flex; justify-content: space-between; margin-top: 1rem; padding: 0.75rem; background: var(--bg-secondary); border-radius: 8px; font-size: 0.9rem;">
-                    <div>
-                        <span style="color: var(--text-secondary);">⏱️ Elapsed:</span>
-                        <strong id="elapsedTime">0:00</strong>
-                    </div>
-                    <div>
-                        <span style="color: var(--text-secondary);">⏰ Remaining:</span>
-                        <strong id="remainingTime">Calculating...</strong>
-                    </div>
-                    <div>
-                        <span style="color: var(--text-secondary);">📊 Speed:</span>
-                        <strong id="installSpeed">--</strong>
-                    </div>
-                </div>
-            </div>
-
-            <div class="installation-log" id="installLog">
-                <div class="log-entry info">Ready to begin installation...</div>
-            </div>
-
-            <div class="modal-actions">
-                <button class="btn btn-secondary" id="pauseBtn" onclick="pauseInstallation()">Pause</button>
-                <button class="btn btn-danger" onclick="cancelInstallation()">Cancel</button>
-            </div>
+            <p>No software was installed or checked for compatibility.</p>
+            <pre class="installation-log" id="installLog"></pre>
         </div>
     </div>
 
@@ -1235,7 +1200,6 @@
         let wizardSelections = new Set();
         let currentCategory = 'all';
         let installedApps = new Set(); // Apps already installed on the system
-        let installationPaused = false;
         let profiles = []; // Saved profiles
 
         // Sample app data - This will be loaded from the server
@@ -1471,10 +1435,15 @@
                 return;
             }
 
+            const escapeText = value => {
+                const el = document.createElement('span');
+                el.textContent = String(value);
+                return el.innerHTML;
+            };
             profileList.innerHTML = profiles.map((profile, index) => `
                 <div class="profile-item">
                     <div class="profile-item-header">
-                        <div class="profile-item-name">${profile.name}</div>
+                        <div class="profile-item-name">${escapeText(profile.name)}</div>
                         <div class="profile-item-actions">
                             <button class="profile-action-btn" onclick="loadProfile(${index})" title="Load profile">
                                 📂 Load
@@ -1488,7 +1457,7 @@
                         </div>
                     </div>
                     <div class="profile-item-info">
-                        ${profile.description || 'No description'}
+                        ${escapeText(profile.description || 'No description')}
                         <br>
                         <strong>${profile.apps.length} apps</strong> •
                         Created ${new Date(profile.created).toLocaleDateString()}
@@ -1588,6 +1557,10 @@
                 reader.onload = (event) => {
                     try {
                         const profile = JSON.parse(event.target.result);
+                        if (typeof profile.name !== 'string' || !Array.isArray(profile.apps) ||
+                            !profile.apps.every(id => typeof id === 'string' && findAppById(id))) {
+                            throw new Error('Invalid profile');
+                        }
                         profiles.push(profile);
                         saveProfilesToStorage();
                         renderProfiles();
@@ -2019,160 +1992,13 @@
         function startInstallation() {
             if (selectedApps.size === 0) return;
 
-            const dryRun = document.getElementById('dryRunToggle').checked;
-            const modal = document.getElementById('installModal');
-            modal.classList.add('active');
-
-            // Update modal title for dry run
-            const modalTitle = document.querySelector('.modal-title');
-            if (dryRun) {
-                modalTitle.textContent = '🧪 Dry Run - Testing Installation';
-                document.getElementById('progressText').textContent = 'Starting dry run (no actual installation)...';
-            } else {
-                modalTitle.textContent = 'Installing Applications';
-                document.getElementById('progressText').textContent = 'Preparing installation...';
-            }
-
-            // Start installation via WebSocket or polling
-            performInstallation(dryRun);
-        }
-
-        function performInstallation(dryRun = false) {
-            const progressFill = document.getElementById('progressFill');
-            const progressPercent = document.getElementById('progressPercent');
-            const progressText = document.getElementById('progressText');
-            const installLog = document.getElementById('installLog');
-
-            const appsToInstall = Array.from(selectedApps);
-            let currentIndex = 0;
-
-            // Timer variables
-            const startTime = Date.now();
-            let timerInterval;
-            const appTimes = []; // Track time per app for better estimates
-
-            // Clear log
-            installLog.innerHTML = dryRun
-                ? '<div class="log-entry info">🧪 DRY RUN MODE - No actual installation will occur</div>'
-                : '<div class="log-entry info">Starting installation...</div>';
-
-            // Start timer
-            timerInterval = setInterval(updateTimer, 1000);
-
-            function updateTimer() {
-                const elapsed = Math.floor((Date.now() - startTime) / 1000);
-                const minutes = Math.floor(elapsed / 60);
-                const seconds = elapsed % 60;
-                document.getElementById('elapsedTime').textContent =
-                    `${minutes}:${seconds.toString().padStart(2, '0')}`;
-
-                // Calculate remaining time
-                if (currentIndex > 0 && currentIndex < appsToInstall.length) {
-                    const avgTimePerApp = elapsed / currentIndex;
-                    const remainingApps = appsToInstall.length - currentIndex;
-                    const estimatedRemaining = Math.floor(avgTimePerApp * remainingApps);
-                    const remMin = Math.floor(estimatedRemaining / 60);
-                    const remSec = estimatedRemaining % 60;
-                    document.getElementById('remainingTime').textContent =
-                        `~${remMin}:${remSec.toString().padStart(2, '0')}`;
-
-                    // Calculate speed
-                    const appsPerMin = (currentIndex / elapsed * 60).toFixed(1);
-                    document.getElementById('installSpeed').textContent =
-                        `${appsPerMin} apps/min`;
-                } else if (currentIndex === 0) {
-                    document.getElementById('remainingTime').textContent = 'Calculating...';
-                    document.getElementById('installSpeed').textContent = '--';
-                }
-            }
-
-            function installNext() {
-                if (installationPaused) {
-                    setTimeout(installNext, 1000);
-                    return;
-                }
-
-                if (currentIndex >= appsToInstall.length) {
-                    // Installation complete
-                    clearInterval(timerInterval);
-                    updateTimer(); // Final update
-
-                    const totalElapsed = Math.floor((Date.now() - startTime) / 1000);
-                    const totalMin = Math.floor(totalElapsed / 60);
-                    const totalSec = totalElapsed % 60;
-
-                    if (dryRun) {
-                        progressText.textContent = 'Dry run complete! ✅ All checks passed';
-                        installLog.innerHTML += '<div class="log-entry success">🧪 Dry run complete! No changes were made to your system.</div>';
-                    } else {
-                        progressText.textContent = 'Installation complete! 🎉';
-                        installLog.innerHTML += '<div class="log-entry success">All applications installed successfully!</div>';
-                    }
-                    installLog.innerHTML += `<div class="log-entry info">⏱️ Total time: ${totalMin}:${totalSec.toString().padStart(2, '0')}</div>`;
-
-                    document.getElementById('remainingTime').textContent = '0:00';
-                    document.getElementById('pauseBtn').disabled = true;
-                    return;
-                }
-
-                const appId = appsToInstall[currentIndex];
-                const app = findAppById(appId);
-
-                if (app) {
-                    const progress = ((currentIndex + 1) / appsToInstall.length * 100).toFixed(0);
-                    progressFill.style.width = progress + '%';
-                    progressPercent.textContent = progress + '%';
-
-                    const action = dryRun ? 'Checking' : 'Installing';
-                    progressText.textContent = `${action} ${app.name}... (${currentIndex + 1}/${appsToInstall.length})`;
-
-                    const logPrefix = dryRun ? '🧪 [DRY RUN]' : '📦';
-                    installLog.innerHTML += `<div class="log-entry info">${logPrefix} ${action} ${app.name}...</div>`;
-                    installLog.scrollTop = installLog.scrollHeight;
-
-                    // Simulate installation (in real app, this would call the backend)
-                    setTimeout(() => {
-                        if (dryRun) {
-                            installLog.innerHTML += `<div class="log-entry success">✓ ${app.name} - Would be installed successfully</div>`;
-                            installLog.innerHTML += `<div class="log-entry info">  → Package: ${app.id}</div>`;
-                            installLog.innerHTML += `<div class="log-entry info">  → Platforms: ${app.platforms.join(', ')}</div>`;
-                        } else {
-                            installLog.innerHTML += `<div class="log-entry success">✓ ${app.name} installed successfully</div>`;
-                        }
-                        installLog.scrollTop = installLog.scrollHeight;
-                        currentIndex++;
-                        installNext();
-                    }, dryRun ? 500 : 1000); // Faster for dry run
-                }
-            }
-
-            installNext();
-        }
-
-        function pauseInstallation() {
-            const pauseBtn = document.getElementById('pauseBtn');
-            installationPaused = !installationPaused;
-
-            if (installationPaused) {
-                pauseBtn.textContent = 'Resume';
-                pauseBtn.classList.remove('btn-secondary');
-                pauseBtn.classList.add('btn-primary');
-            } else {
-                pauseBtn.textContent = 'Pause';
-                pauseBtn.classList.remove('btn-primary');
-                pauseBtn.classList.add('btn-secondary');
-            }
-        }
-
-        function cancelInstallation() {
-            if (confirm('Are you sure you want to cancel the installation?')) {
-                closeInstallModal();
-            }
+            const names = Array.from(selectedApps, id => findAppById(id)?.name || 'Unknown app');
+            document.getElementById('installLog').textContent = names.join('\n');
+            document.getElementById('installModal').classList.add('active');
         }
 
         function closeInstallModal() {
             document.getElementById('installModal').classList.remove('active');
-            installationPaused = false;
         }
     </script>
 </body>

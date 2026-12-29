@@ -15,17 +15,14 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, Any, Optional, List, Set
 
-# Try to import required packages
-try:
-    import websockets
-    from aiohttp import web
-    import yaml
-except ImportError:
-    print("Required packages not installed. Installing...")
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "aiohttp", "websockets", "pyyaml"])
-    import websockets
-    from aiohttp import web
-    import yaml
+import argparse
+import websockets
+from aiohttp import web
+import yaml
+
+if __package__ in (None, ''):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.core.installer import get_installer
 
 # Configure logging
 logging.basicConfig(
@@ -39,10 +36,21 @@ class KoalasForgeServer:
         self.host = host
         self.port = port
         self.ws_port = ws_port
-        self.app = web.Application()
+        @web.middleware
+        async def local_only(request, handler):
+            if request.host.split(':')[0] not in ('localhost', '127.0.0.1'):
+                raise web.HTTPForbidden()
+            if request.method == 'POST':
+                if request.headers.get('Origin', request.scheme + '://' + request.host) != request.scheme + '://' + request.host:
+                    raise web.HTTPForbidden()
+                if request.content_type != 'application/json':
+                    raise web.HTTPUnsupportedMediaType()
+            return await handler(request)
+
+        self.app = web.Application(middlewares=[local_only])
         # CRITICAL FIX: Use WeakSet for WebSocket clients to prevent memory leaks
         self.websocket_clients = weakref.WeakSet()
-        self.installation_process = None
+        self.installation_task = None
         self.installation_paused = False
         self.installation_queue: List[str] = []
         self.current_install_index = 0
@@ -82,7 +90,6 @@ class KoalasForgeServer:
     def setup_routes(self):
         """Setup HTTP routes"""
         self.app.router.add_get('/', self.index)
-        self.app.router.add_static('/logs', str(self.project_root / 'logs'), name='logs')
 
         # API endpoints
         self.app.router.add_get('/api/status', self.get_status)
@@ -96,7 +103,6 @@ class KoalasForgeServer:
         self.app.router.add_post('/api/update', self.update_apps)
         self.app.router.add_get('/api/hardware', self.detect_hardware)
         self.app.router.add_post('/api/export-config', self.export_config)
-        self.app.router.add_post('/api/import-config', self.import_config)
 
     async def index(self, request):
         """Serve the main HTML interface"""
@@ -111,7 +117,7 @@ class KoalasForgeServer:
     async def get_status(self, request):
         """Get current installation status"""
         status = {
-            'running': self.installation_process is not None,
+            'running': self.installation_task is not None,
             'paused': self.installation_paused,
             'stats': self.install_stats,
             'system': await self.get_system_info(),
@@ -169,11 +175,16 @@ class KoalasForgeServer:
         """Start installation process"""
         try:
             data = await request.json()
+            if not isinstance(data, dict):
+                return web.json_response({'error': 'Expected JSON object'}, status=400)
             app_ids = data.get('apps', [])
-            settings = data.get('settings', {})
             dry_run = data.get('dry_run', False)
 
-            if self.installation_process:
+            if (not isinstance(app_ids, list) or not app_ids or type(dry_run) is not bool
+                    or not all(isinstance(app, str) and self.find_app_by_id(app) for app in app_ids)):
+                return web.json_response({'error': 'Invalid app selection'}, status=400)
+
+            if self.installation_task:
                 return web.json_response(
                     {'error': 'Installation already in progress'},
                     status=400
@@ -182,6 +193,7 @@ class KoalasForgeServer:
             # Reset stats
             self.install_stats = {
                 'installed': 0,
+                'planned': 0,
                 'failed': 0,
                 'total': len(app_ids),
                 'diskUsed': 0,
@@ -195,7 +207,7 @@ class KoalasForgeServer:
             self.installation_paused = False
 
             # Start installation in background
-            asyncio.create_task(self.run_installation(app_ids, settings, dry_run))
+            self.installation_task = asyncio.create_task(self.run_installation(app_ids, dry_run))
 
             return web.json_response({
                 'status': 'started',
@@ -203,6 +215,8 @@ class KoalasForgeServer:
                 'dry_run': dry_run
             })
 
+        except ValueError:
+            return web.json_response({'error': 'Invalid JSON'}, status=400)
         except Exception as e:
             logger.error(f"Error starting installation: {e}")
             return web.json_response({'error': str(e)}, status=500)
@@ -228,74 +242,32 @@ class KoalasForgeServer:
         return web.json_response({'status': 'resumed'})
 
     async def cancel_install(self, request):
-        """Cancel installation"""
-        if self.installation_process:
-            try:
-                self.installation_process.terminate()
-                await asyncio.sleep(0.5)
-                if self.installation_process.poll() is None:
-                    self.installation_process.kill()
-                self.installation_process = None
-                self.installation_queue = []
-                self.current_install_index = 0
-
-                await self.broadcast({
-                    'type': 'status',
-                    'message': 'Installation cancelled',
-                    'level': 'error'
-                })
-
-                return web.json_response({'status': 'cancelled'})
-            except Exception as e:
-                logger.error(f"Error cancelling installation: {e}")
-                return web.json_response({'error': str(e)}, status=500)
-        else:
-            return web.json_response(
-                {'error': 'No installation in progress'},
-                status=400
-            )
+        if not self.installation_task:
+            return web.json_response({'error': 'No installation in progress'}, status=400)
+        self.installation_task.cancel()
+        try:
+            await self.installation_task
+        except asyncio.CancelledError:
+            pass
+        self.installation_task = None
+        self.installation_queue = []
+        return web.json_response({'status': 'cancelled'})
 
     async def uninstall_apps(self, request):
-        """Uninstall applications"""
-        try:
-            data = await request.json()
-            app_ids = data.get('apps', [])
-
-            await self.broadcast({
-                'type': 'status',
-                'message': f'Uninstalling {len(app_ids)} apps...',
-                'level': 'info'
-            })
-
-            for app_id in app_ids:
-                app_info = self.find_app_by_id(app_id)
-                if app_info:
-                    await self.uninstall_single_app(app_info)
-
-            return web.json_response({'status': 'completed'})
-
-        except Exception as e:
-            logger.error(f"Error uninstalling apps: {e}")
-            return web.json_response({'error': str(e)}, status=500)
+        return await self.change_apps(request, get_installer().uninstall)
 
     async def update_apps(self, request):
-        """Update applications"""
-        try:
-            data = await request.json()
-            app_ids = data.get('apps', [])
+        return await self.change_apps(request, get_installer().update)
 
-            if not app_ids:
-                # Update all installed apps
-                if sys.platform == 'darwin':
-                    subprocess.run(['brew', 'upgrade'], check=True)
-                elif sys.platform.startswith('linux'):
-                    subprocess.run(['sudo', 'apt', 'upgrade', '-y'], check=True)
-
-            return web.json_response({'status': 'updated'})
-
-        except Exception as e:
-            logger.error(f"Error updating apps: {e}")
-            return web.json_response({'error': str(e)}, status=500)
+    async def change_apps(self, request, operation):
+        data = await request.json()
+        apps = data.get('apps') if isinstance(data, dict) else None
+        if not isinstance(apps, list) or not apps or not all(
+                isinstance(app, str) and self.find_app_by_id(app) for app in apps):
+            return web.json_response({'error': 'Invalid app selection'}, status=400)
+        results = [await operation(app) for app in apps]
+        success = all(result['success'] for result in results)
+        return web.json_response({'success': success, 'results': results}, status=200 if success else 422)
 
     async def export_config(self, request):
         """Export current configuration"""
@@ -319,21 +291,6 @@ class KoalasForgeServer:
 
         except Exception as e:
             logger.error(f"Error exporting config: {e}")
-            return web.json_response({'error': str(e)}, status=500)
-
-    async def import_config(self, request):
-        """Import configuration"""
-        try:
-            data = await request.json()
-            config_path = data.get('path')
-
-            with open(config_path, 'r') as f:
-                config = json.load(f)
-
-            return web.json_response(config)
-
-        except Exception as e:
-            logger.error(f"Error importing config: {e}")
             return web.json_response({'error': str(e)}, status=500)
 
     async def detect_hardware(self, request):
@@ -435,7 +392,7 @@ class KoalasForgeServer:
                     return app
         return None
 
-    async def run_installation(self, app_ids: List[str], settings: Dict[str, Any], dry_run: bool = False):
+    async def run_installation(self, app_ids: List[str], dry_run: bool = False):
         """Run the installation process"""
         try:
             mode_msg = "🧪 DRY RUN MODE - No actual installation will occur" if dry_run else "Starting installation..."
@@ -475,13 +432,14 @@ class KoalasForgeServer:
                     'currentApp': app_info.get('name', app_id)
                 })
 
-                # Install the app (or simulate in dry run)
-                success = await self.install_single_app(app_info, settings.get(app_id, {}), dry_run)
-
-                if success:
-                    self.install_stats['installed'] += 1
-                else:
+                result = await get_installer().install(app_info['package'], dry_run=dry_run)
+                if not result['success']:
                     self.install_stats['failed'] += 1
+                    await self.broadcast({'type': 'output', 'level': 'error', 'content': result['error']})
+                elif dry_run:
+                    self.install_stats['planned'] += 1
+                elif not result.get('already_installed'):
+                    self.install_stats['installed'] += 1
 
                 # Update stats
                 await self.broadcast({
@@ -491,210 +449,19 @@ class KoalasForgeServer:
                     'total': self.install_stats['total']
                 })
 
-            # Installation complete
-            complete_msg = (
-                f'🧪 Dry run complete! All {self.install_stats["installed"]} apps would be installed successfully.'
-                if dry_run else
-                f'Installation complete! {self.install_stats["installed"]} installed, {self.install_stats["failed"]} failed'
-            )
+            failed = self.install_stats['failed']
+            key = 'planned' if dry_run else 'installed'
             await self.broadcast({
                 'type': 'complete',
-                'message': complete_msg,
-                'level': 'success'
+                'message': f"{self.install_stats[key]} {key}, {failed} failed",
+                'level': 'error' if failed else 'success'
             })
-
-            self.installation_process = None
+        except Exception as exc:
+            self.install_stats['failed'] += 1
+            await self.broadcast({'type': 'error', 'message': str(exc), 'level': 'error'})
+        finally:
+            self.installation_task = None
             self.installation_queue = []
-
-        except Exception as e:
-            logger.error(f"Installation error: {e}")
-            await self.broadcast({
-                'type': 'error',
-                'message': f'Installation error: {str(e)}',
-                'level': 'error'
-            })
-            self.installation_process = None
-
-    async def install_single_app(self, app_info: Dict[str, Any], settings: Dict[str, Any], dry_run: bool = False) -> bool:
-        """Install a single application"""
-        try:
-            package = app_info.get('package')
-            name = app_info.get('name', package)
-            install_type = app_info.get('install_type', 'brew')
-
-            action = 'Checking' if dry_run else 'Installing'
-            prefix = '🧪 [DRY RUN]' if dry_run else '📦'
-
-            await self.broadcast({
-                'type': 'output',
-                'content': f'{prefix} {action} {name}...',
-                'level': 'info'
-            })
-
-            # In dry run mode, just simulate and return success
-            if dry_run:
-                await asyncio.sleep(0.3)  # Simulate check time
-                await self.broadcast({
-                    'type': 'output',
-                    'content': f'✅ {name} - Would be installed successfully',
-                    'level': 'success'
-                })
-                await self.broadcast({
-                    'type': 'output',
-                    'content': f'  → Package: {package}',
-                    'level': 'info'
-                })
-                await self.broadcast({
-                    'type': 'output',
-                    'content': f'  → Type: {install_type}',
-                    'level': 'info'
-                })
-                await self.broadcast({
-                    'type': 'output',
-                    'content': f'  → Platforms: {", ".join(app_info.get("platforms", []))}',
-                    'level': 'info'
-                })
-                return True
-
-            # Build install command
-            if sys.platform == 'darwin':
-                if install_type == 'brew':
-                    cmd = ['brew', 'install', package]
-                elif install_type == 'cask':
-                    cmd = ['brew', 'install', '--cask', package]
-                else:
-                    await self.broadcast({
-                        'type': 'output',
-                        'content': f'Unknown install type: {install_type}',
-                        'level': 'error'
-                    })
-                    return False
-
-                # Add custom install location if specified
-                if settings.get('install_path'):
-                    # Note: brew doesn't support custom paths easily
-                    pass
-
-                # Run installation
-                process = await asyncio.create_subprocess_exec(
-                    *cmd,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE
-                )
-
-                self.installation_process = process
-                stdout, stderr = await process.communicate()
-
-                if process.returncode == 0:
-                    await self.broadcast({
-                        'type': 'output',
-                        'content': f'✅ {name} installed successfully',
-                        'level': 'success'
-                    })
-
-                    # Run post-install commands if any
-                    post_install = app_info.get('post_install')
-                    if post_install:
-                        await self.run_post_install(post_install, name)
-
-                    return True
-                else:
-                    error_msg = stderr.decode() if stderr else 'Unknown error'
-                    await self.broadcast({
-                        'type': 'output',
-                        'content': f'❌ Failed to install {name}: {error_msg}',
-                        'level': 'error'
-                    })
-                    return False
-
-            else:
-                await self.broadcast({
-                    'type': 'output',
-                    'content': f'Platform {sys.platform} not yet supported',
-                    'level': 'error'
-                })
-                return False
-
-        except Exception as e:
-            logger.error(f"Error installing {app_info.get('name')}: {e}")
-            await self.broadcast({
-                'type': 'output',
-                'content': f'❌ Error installing {app_info.get("name")}: {str(e)}',
-                'level': 'error'
-            })
-            return False
-
-    async def run_post_install(self, commands: str, app_name: str):
-        """Run post-installation commands"""
-        try:
-            await self.broadcast({
-                'type': 'output',
-                'content': f'Running post-install for {app_name}...',
-                'level': 'info'
-            })
-
-            process = await asyncio.create_subprocess_shell(
-                commands,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-
-            stdout, stderr = await process.communicate()
-
-            if process.returncode == 0:
-                await self.broadcast({
-                    'type': 'output',
-                    'content': f'✅ Post-install completed for {app_name}',
-                    'level': 'success'
-                })
-            else:
-                await self.broadcast({
-                    'type': 'output',
-                    'content': f'⚠️ Post-install had issues for {app_name}',
-                    'level': 'warning'
-                })
-
-        except Exception as e:
-            logger.error(f"Post-install error: {e}")
-
-    async def uninstall_single_app(self, app_info: Dict[str, Any]) -> bool:
-        """Uninstall a single application"""
-        try:
-            package = app_info.get('package')
-            name = app_info.get('name', package)
-            install_type = app_info.get('install_type', 'brew')
-
-            await self.broadcast({
-                'type': 'output',
-                'content': f'Uninstalling {name}...',
-                'level': 'info'
-            })
-
-            if sys.platform == 'darwin':
-                if install_type in ['brew', 'cask']:
-                    cmd = ['brew', 'uninstall', package]
-
-                    process = await asyncio.create_subprocess_exec(
-                        *cmd,
-                        stdout=asyncio.subprocess.PIPE,
-                        stderr=asyncio.subprocess.PIPE
-                    )
-
-                    stdout, stderr = await process.communicate()
-
-                    if process.returncode == 0:
-                        await self.broadcast({
-                            'type': 'output',
-                            'content': f'✅ {name} uninstalled successfully',
-                            'level': 'success'
-                        })
-                        return True
-
-            return False
-
-        except Exception as e:
-            logger.error(f"Error uninstalling {app_info.get('name')}: {e}")
-            return False
 
     async def broadcast(self, message: Dict[str, Any]):
         """
@@ -769,7 +536,8 @@ class KoalasForgeServer:
         server = await websockets.serve(
             self.handle_websocket,
             self.host,
-            self.ws_port
+            self.ws_port,
+            origins=[None, f"http://localhost:{self.port}", f"http://127.0.0.1:{self.port}"]
         )
         logger.info(f"🔌 WebSocket server: ws://{self.host}:{self.ws_port}")
         await asyncio.Future()  # Run forever
@@ -782,21 +550,12 @@ class KoalasForgeServer:
         )
 
 def main():
-    """Main entry point"""
-    print("""
-╔═══════════════════════════════════════════════════════════════╗
-║                    🐨 KOALA'S FORGE 🐨                       ║
-║          Choose your apps. Click install. Done.               ║
-╚═══════════════════════════════════════════════════════════════╝
-    """)
-
-    server = KoalasForgeServer()
-
-    print(f"\n🚀 Starting Koala's Forge...")
-    print(f"   Web Interface: http://localhost:8080")
-    print(f"   WebSocket API: ws://localhost:8765")
-    print(f"\n💡 Open your browser to get started!")
-    print(f"   Press Ctrl+C to stop\n")
+    parser = argparse.ArgumentParser(description="Koala's Forge preview")
+    parser.add_argument('--port', type=int, default=8080)
+    parser.add_argument('--ws-port', type=int, default=8765)
+    args = parser.parse_args()
+    server = KoalasForgeServer(port=args.port, ws_port=args.ws_port)
+    print(f"Open http://localhost:{server.port}", flush=True)
 
     try:
         asyncio.run(server.run())

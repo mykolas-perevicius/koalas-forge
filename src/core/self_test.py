@@ -60,7 +60,7 @@ class SelfTest:
         self.results_dir = Path.home() / '.koalas-forge' / 'test-results'
         self.results_dir.mkdir(parents=True, exist_ok=True)
 
-    async def run_all_tests(self) -> TestSuite:
+    async def run_all_tests(self, quick=False) -> TestSuite:
         """Run all self-tests"""
         suite = TestSuite(name="Full System Test")
 
@@ -76,7 +76,7 @@ class SelfTest:
             self.test_security
         ]
 
-        for test_method in test_methods:
+        for test_method in (test_methods[:2] if quick else test_methods):
             results = await test_method()
             suite.results.extend(results)
 
@@ -178,12 +178,12 @@ class SelfTest:
         import time
 
         commands = [
-            (['./koala', '--help'], "Help command"),
-            (['./koala', 'version'], "Version command"),
-            (['./koala', 'status'], "Status command"),
-            (['./koala', 'categories'], "Categories command"),
-            (['./koala', 'list', '--category', 'development_core'], "List command"),
-            (['./koala', 'search', 'test'], "Search command"),
+            ([sys.executable, './koala', '--help'], "Help command"),
+            ([sys.executable, './koala', 'version'], "Version command"),
+            ([sys.executable, './koala', 'status'], "Status command"),
+            ([sys.executable, './koala', 'categories'], "Categories command"),
+            ([sys.executable, './koala', 'list', '--category', 'development_core'], "List command"),
+            ([sys.executable, './koala', 'search', 'test'], "Search command"),
         ]
 
         for cmd, name in commands:
@@ -262,7 +262,7 @@ class SelfTest:
         start = time.perf_counter()
         try:
             result = subprocess.run(
-                ['./koala', 'install', 'test-package', '--dry-run'],
+                [sys.executable, './koala', 'install', 'git', '--dry-run'],
                 cwd=self.koala_dir,
                 capture_output=True,
                 text=True,
@@ -270,8 +270,7 @@ class SelfTest:
             )
 
             duration = (time.perf_counter() - start) * 1000
-            # Dry-run should complete even for non-existent packages
-            passed = 'DRY RUN' in result.stdout or result.returncode == 0
+            passed = 'DRY RUN' in result.stdout and result.returncode == 0
 
             results.append(TestResult(
                 name="Dry-Run Install",
@@ -299,7 +298,6 @@ class SelfTest:
             (Path.home() / '.koalas-forge', "Config directory"),
             (Path.home() / '.koalas-forge' / 'plugins', "Plugins directory"),
             (Path.home() / '.koalas-forge' / 'history', "History directory"),
-            (Path.home() / '.koalas-forge' / 'cache', "Cache directory"),
             (self.koala_dir / 'apps.yaml', "Package database file"),
             (self.koala_dir / 'koala', "Main CLI script"),
         ]
@@ -307,7 +305,6 @@ class SelfTest:
         for path, name in directories:
             start = time.perf_counter()
             exists = path.exists()
-            readable = path.exists() and os.access(path, os.R_OK) if 'os' in dir() else False
 
             duration = (time.perf_counter() - start) * 1000
             results.append(TestResult(
@@ -329,7 +326,7 @@ class SelfTest:
         start = time.perf_counter()
         try:
             result = subprocess.run(
-                ['./koala', 'invalid-command-xyz'],
+                [sys.executable, './koala', 'invalid-command-xyz'],
                 cwd=self.koala_dir,
                 capture_output=True,
                 text=True,
@@ -359,7 +356,7 @@ class SelfTest:
         start = time.perf_counter()
         try:
             result = subprocess.run(
-                ['./koala', 'batch', 'non-existent-file.txt'],
+                [sys.executable, './koala', 'batch', 'non-existent-file.txt'],
                 cwd=self.koala_dir,
                 capture_output=True,
                 text=True,
@@ -396,7 +393,7 @@ class SelfTest:
         start = time.perf_counter()
         try:
             result = subprocess.run(
-                ['./koala', 'version'],
+                [sys.executable, './koala', 'version'],
                 cwd=self.koala_dir,
                 capture_output=True,
                 text=True,
@@ -459,8 +456,9 @@ class SelfTest:
         dependencies = [
             (['python3', '--version'], "Python 3"),
             (['git', '--version'], "Git"),
-            (['brew', '--version'], "Homebrew (macOS)"),
         ]
+        if sys.platform == 'darwin':
+            dependencies.append((['brew', '--version'], "Homebrew (macOS)"))
 
         for cmd, name in dependencies:
             start = time.perf_counter()
@@ -501,18 +499,17 @@ class SelfTest:
         # Test command injection protection
         start = time.perf_counter()
         try:
-            # Try to inject a command
-            result = subprocess.run(
-                ['./koala', 'search', 'test; echo INJECTED'],
-                cwd=self.koala_dir,
-                capture_output=True,
-                text=True,
-                timeout=2
-            )
-
+            from tempfile import TemporaryDirectory
+            with TemporaryDirectory() as tmp:
+                marker = Path(tmp) / 'unexpected'
+                result = subprocess.run(
+                    [sys.executable, str(self.koala_dir / 'koala'), 'install',
+                     f'git; touch {marker}', '--dry-run'],
+                    capture_output=True, text=True, timeout=5
+                )
+                passed = (result.returncode != 0 and 'Package not found' in result.stdout
+                          and not marker.exists())
             duration = (time.perf_counter() - start) * 1000
-            # Should not execute the injected command
-            passed = 'INJECTED' not in result.stdout
 
             results.append(TestResult(
                 name="Command Injection Protection",

@@ -50,8 +50,10 @@ class NotificationPlugin:
         try:
             if self.system == "Darwin":  # macOS
                 sound_arg = "sound name \"Glass\"" if sound else ""
-                script = f'display notification "{message}" with title "{title}" {sound_arg}'
-                subprocess.run(["osascript", "-e", script], check=False)
+                script = f"""on run argv
+                    display notification (item 2 of argv) with title (item 1 of argv) {sound_arg}
+                end run"""
+                subprocess.run(["osascript", "-e", script, "--", title, message], check=False)
 
             elif self.system == "Linux":
                 urgency = "normal" if sound else "low"

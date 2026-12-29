@@ -5,7 +5,7 @@ A powerful command-line interface for managing your app installations.
 
 Usage:
   koala install <app1> <app2> ...     Install applications (alias: i)
-  koala update [app1] [app2] | --all  Update applications (aliases: u, upgrade)
+  koala update <app1> [app2]         Update applications (aliases: u, upgrade)
   koala uninstall <app1> <app2>       Uninstall applications (aliases: remove, rm, r)
   koala list [--installed]            List available or installed apps (alias: ls)
   koala search <term>                 Search for applications (aliases: s, find)
@@ -19,14 +19,11 @@ Usage:
 
   koala rollback list                 List rollback snapshots
   koala rollback create <name>        Create a new snapshot
-  koala rollback restore <id>         Restore to a snapshot
 
   koala plugin list                   List loaded plugins
   koala plugin load <path>            Load a plugin
   koala plugin reload <name>          Reload a plugin
 
-  koala sync push                     Push profile to cloud
-  koala sync pull                     Pull profile from cloud
   koala sync status                   Check sync status
 
   koala events                        Show recent events (alias: log)
@@ -37,6 +34,7 @@ Usage:
 import sys
 import asyncio
 import argparse
+from functools import cached_property
 from pathlib import Path
 from typing import List, Optional
 import json
@@ -44,17 +42,19 @@ import json
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from src.core.event_system import EventBus, Event, EventType, get_event_bus
-from src.core.plugin_system import PluginManager
-from src.core.rollback_system import RollbackManager
-from src.core.cloud_sync import CloudSyncManager
-from src.core.installer import PackageInstaller, get_installer
-from src.core.config import Config, get_config
-from src.core.updater import get_update_checker
-from src.core.history import get_history
-from src.core.history_privacy import get_enhanced_history
-from src.core.self_test import get_self_test
-from src.core.dependency_resolver import get_dependency_resolver
+try:
+    from src.core.event_system import get_event_bus
+    from src.core.plugin_system import PluginManager
+    from src.core.rollback_system import RollbackManager
+    from src.core.cloud_sync import CloudSyncManager
+    from src.core.installer import get_installer
+    from src.core.config import get_config
+    from src.core.history import get_history
+    from src.core.history_privacy import get_enhanced_history
+    from src.core.self_test import get_self_test
+    from src.core.dependency_resolver import get_dependency_resolver
+except ModuleNotFoundError as exc:
+    sys.exit(f"Missing {exc.name}. In a virtual environment, run python -m pip install -r requirements.txt")
 from datetime import datetime
 
 
@@ -65,26 +65,41 @@ class KoalasCLI:
         self.event_bus = get_event_bus()
         self.plugin_manager = PluginManager(self.event_bus)
         self.rollback_manager = RollbackManager()
-        self.cloud_sync = CloudSyncManager()
         self.installer = get_installer()
         self.config = get_config()
         self.history = get_history()
-        self.enhanced_history = get_enhanced_history()
         self.self_test = get_self_test()
-        self.dependency_resolver = get_dependency_resolver()
         self.version = "1.9.0"
+
+    @cached_property
+    def enhanced_history(self):
+        return get_enhanced_history()
+
+    @cached_property
+    def cloud_sync(self):
+        return CloudSyncManager()
+
+    @cached_property
+    def dependency_resolver(self):
+        return get_dependency_resolver()
 
     async def cmd_install(self, apps: List[str], yes: bool = False, dry_run: bool = False, sequential: bool = False, force: bool = False):
         """Install applications with parallel-by-default and auto-fallback"""
         import time
 
-        print(f"🐨 Installing {len(apps)} application(s)...")
+        dry_run = dry_run or self.config.get('dry_run_by_default', False)
+        print(f"🐨 Processing {len(apps)} application(s)...")
 
         if force:
             print(f"💪 Force mode enabled - will reinstall even if already installed\n")
 
         if dry_run:
             print("🔍 DRY RUN MODE - No actual changes will be made\n")
+
+        # Reject unknown names before snapshots, dependency probes or history writes.
+        unknown = [app for app in apps if not self.installer.get_package(app)]
+        if unknown:
+            raise ValueError(f"Package not found: {', '.join(unknown)}")
 
         # Create rollback point (unless dry run)
         if not dry_run:
@@ -104,14 +119,15 @@ class KoalasCLI:
                     confirm = input("\nContinue anyway? (y/N): ")
                     if confirm.lower() != 'y':
                         print("❌ Installation cancelled")
-                        return
+                        raise SystemExit(1)
 
             if resolution.missing:
                 print(f"\n📦 Missing dependencies: {', '.join(resolution.missing)}")
                 if not yes:
                     confirm = input("Install missing dependencies? (Y/n): ")
                     if confirm.lower() != 'n':
-                        apps = resolution.install_order  # Use resolved order
+                        # Keep requests absent from the optional dependency data.
+                        apps = list(dict.fromkeys(resolution.install_order + apps))
                         print(f"Updated install order: {' → '.join(apps)}\n")
 
         installed = []
@@ -126,7 +142,7 @@ class KoalasCLI:
                 start_time = time.time()
 
                 # Install all apps concurrently
-                tasks = [self.installer.install(app, dry_run=dry_run) for app in apps]
+                tasks = [self.installer.install(app, dry_run=dry_run, force=force) for app in apps]
                 results = await asyncio.gather(*tasks, return_exceptions=True)
 
                 # Check for critical failures that warrant fallback
@@ -177,7 +193,7 @@ class KoalasCLI:
                 print(f"📦 Installing sequentially...\n")
 
             for app in apps:
-                result = await self.installer.install(app, dry_run=dry_run)
+                result = await self.installer.install(app, dry_run=dry_run, force=force)
 
                 if result.get('success'):
                     if result.get('already_installed'):
@@ -189,9 +205,9 @@ class KoalasCLI:
                     print(f"  ❌ Failed to install {app}: {result.get('error')}")
 
         # Summary
-        print(f"\n✨ Installation complete!")
+        print("Dry run summary" if dry_run else "Installation summary")
         if installed:
-            print(f"   Installed: {len(installed)} app(s)")
+            print(f"   {'Planned' if dry_run else 'Installed'}: {len(installed)} app(s)")
         if already_installed:
             print(f"   Already installed: {len(already_installed)} app(s)")
         if failed:
@@ -200,7 +216,7 @@ class KoalasCLI:
                 print(f"     - {app}: {error}")
 
         # Track installation in history (only if not dry run)
-        if not dry_run:
+        if not dry_run and self.enhanced_history.privacy.get('tracking_enabled'):
             for app in installed:
                 self.history.add_entry(
                     package=app,
@@ -231,17 +247,15 @@ class KoalasCLI:
                     details={'error': error}
                 )
 
+        if failed:
+            raise SystemExit(1)
+
     async def cmd_update(self, apps: Optional[List[str]] = None, all: bool = False):
         """Update applications"""
         if all:
-            print("🐨 Updating all installed applications...")
-            # TODO: Get list of all installed apps
-            print("  ℹ️  Update all not yet implemented")
-            return
-
+            raise ValueError("Update all is not implemented")
         if not apps:
-            print("❌ Please specify apps to update or use --all")
-            return
+            raise ValueError("Specify apps to update")
 
         print(f"🐨 Updating {len(apps)} application(s)...")
 
@@ -257,7 +271,7 @@ class KoalasCLI:
                 failed.append((app, result.get('error', 'Unknown error')))
 
         # Summary
-        print(f"\n✨ Update complete!")
+        print(f"\nUpdate summary")
         if updated:
             print(f"   Updated: {len(updated)} app(s)")
         if failed:
@@ -265,10 +279,14 @@ class KoalasCLI:
             for app, error in failed:
                 print(f"     - {app}: {error}")
 
+            raise SystemExit(1)
+
     async def cmd_uninstall(self, apps: List[str], yes: bool = False):
         """Uninstall applications"""
         print(f"🐨 Uninstalling {len(apps)} application(s)...")
 
+        if any(not self.installer.get_package(app) for app in apps):
+            raise ValueError("Package not found")
         # Create rollback point
         snapshot_id = await self.rollback_manager.create_snapshot(f"Before uninstalling {', '.join(apps)}")
         print(f"📸 Created snapshot: {snapshot_id}\n")
@@ -289,7 +307,7 @@ class KoalasCLI:
                 failed.append((app, result.get('error', 'Unknown error')))
 
         # Summary
-        print(f"\n✨ Uninstall complete!")
+        print(f"\nUninstall summary")
         if uninstalled:
             print(f"   Uninstalled: {len(uninstalled)} app(s)")
         if not_installed:
@@ -298,6 +316,8 @@ class KoalasCLI:
             print(f"   Failed: {len(failed)} app(s)")
             for app, error in failed:
                 print(f"     - {app}: {error}")
+
+            raise SystemExit(1)
 
     async def cmd_search(self, query: str, installed: bool = False, category: str = None):
         """Search for applications with optional filters"""
@@ -437,7 +457,7 @@ class KoalasCLI:
         if not pkg:
             print(f"❌ Package not found: {package_name}")
             print(f"\nTry: ./koala search {package_name}")
-            return
+            raise SystemExit(1)
 
         # Check if installed
         is_installed = await self.installer.is_installed(package_name)
@@ -463,12 +483,6 @@ class KoalasCLI:
             print(f"\nDescription:")
             print(f"  {pkg.notes}")
 
-        if pkg.pre_install:
-            print(f"\n⚙️  Has pre-install script")
-
-        if pkg.post_install:
-            print(f"⚙️  Has post-install script")
-
         print(f"\n{'='*70}")
 
         if not is_installed:
@@ -487,7 +501,7 @@ class KoalasCLI:
             },
             'ai-developer': {
                 'name': 'AI Developer Pack',
-                'packages': ['python-3.11', 'ollama', 'jupyter', 'git'],
+                'packages': ['python-3.11', 'ollama', 'git'],
                 'description': 'Tools for AI and machine learning development'
             },
             'full-stack': {
@@ -523,7 +537,7 @@ class KoalasCLI:
             print(f"❌ Unknown preset: {preset_name}")
             print(f"\nAvailable presets: {', '.join(presets.keys())}")
             print(f"Or use: ./koala preset list")
-            return
+            raise SystemExit(1)
 
         preset = presets[preset_name]
 
@@ -531,14 +545,7 @@ class KoalasCLI:
         print(f"   {preset['description']}")
         print(f"   Packages: {len(preset['packages'])}\n")
 
-        if dry_run:
-            print("🔍 DRY RUN MODE - No actual changes will be made\n")
-            for pkg in preset['packages']:
-                print(f"  • {pkg}")
-            return
-
-        # Install all packages in the preset
-        await self.cmd_install(preset['packages'], yes=True, dry_run=False)
+        await self.cmd_install(preset['packages'], yes=True, dry_run=dry_run)
 
     async def cmd_batch(self, file_path: str, dry_run: bool = False):
         """Install packages from a file (one per line)"""
@@ -555,24 +562,19 @@ class KoalasCLI:
 
             if not packages:
                 print(f"❌ No packages found in {file_path}")
-                return
+                raise SystemExit(1)
 
             print(f"📄 Batch installation from: {file_path}")
             print(f"   Found {len(packages)} package(s)\n")
 
-            if dry_run:
-                print("🔍 DRY RUN MODE - Would install:\n")
-                for pkg in packages:
-                    print(f"  • {pkg}")
-                return
-
-            # Install all packages
-            await self.cmd_install(packages, yes=True, dry_run=False)
+            await self.cmd_install(packages, yes=True, dry_run=dry_run)
 
         except FileNotFoundError:
             print(f"❌ File not found: {file_path}")
+            raise SystemExit(1)
         except Exception as e:
             print(f"❌ Error reading file: {e}")
+            raise SystemExit(1)
 
     async def cmd_import(self, file_path: str, dry_run: bool = False):
         """Import and install packages from a file (supports txt, json, yaml)"""
@@ -639,39 +641,35 @@ class KoalasCLI:
 
             if not packages:
                 print(f"❌ No packages found in {file_path}")
-                return
+                raise SystemExit(1)
 
             # Clean up package names
-            packages = [str(pkg).strip() for pkg in packages if pkg]
-            packages = [pkg for pkg in packages if pkg]  # Remove empty strings
+            if not all(isinstance(pkg, str) and pkg.strip() for pkg in packages):
+                raise ValueError("Expected a list of package names")
+            packages = [pkg.strip() for pkg in packages]
 
             print(f"📄 Import summary:")
             print(f"   File: {file_path}")
             print(f"   Format: {format.upper()}")
             print(f"   Packages: {len(packages)}\n")
 
-            if dry_run:
-                print("🔍 DRY RUN MODE - Would install:\n")
-                for pkg in packages[:20]:  # Show first 20
-                    print(f"  • {pkg}")
-                if len(packages) > 20:
-                    print(f"  ... and {len(packages) - 20} more")
-                return
-
-            # Install all packages
-            await self.cmd_install(packages, yes=True, dry_run=False)
+            await self.cmd_install(packages, yes=True, dry_run=dry_run)
 
         except FileNotFoundError:
             print(f"❌ File not found: {file_path}")
+            raise SystemExit(1)
         except ImportError as e:
             if 'yaml' in str(e):
                 print(f"❌ YAML support requires PyYAML: pip install pyyaml")
             else:
                 print(f"❌ Error: {e}")
+            raise SystemExit(1)
         except json.JSONDecodeError as e:
             print(f"❌ Invalid JSON format: {e}")
+            raise SystemExit(1)
         except Exception as e:
             print(f"❌ Error reading file: {e}")
+            raise SystemExit(1)
 
     async def cmd_export(self, output_file: str = None, format: str = "txt"):
         """Export list of installed packages to a file"""
@@ -697,7 +695,7 @@ class KoalasCLI:
 
         if not installed_packages:
             print("❌ No installed packages found")
-            return
+            raise SystemExit(1)
 
         # Group by category
         by_category = {}
@@ -770,17 +768,17 @@ class KoalasCLI:
             print(f"✅ Exported {len(installed_packages)} package(s) to: {output_file}")
             print(f"\nTo restore on another machine:")
             print(f"  ./koala import {output_file}")
-            print(f"  # or: ./koala batch {output_file}")
-            print(f"\nTo sync via cloud:")
-            print(f"  ./koala sync push")
+
 
         except ImportError as e:
             if 'yaml' in str(e):
                 print(f"❌ YAML support requires PyYAML: pip install pyyaml")
             else:
                 print(f"❌ Error: {e}")
+            raise SystemExit(1)
         except Exception as e:
             print(f"❌ Error writing file: {e}")
+            raise SystemExit(1)
 
     async def cmd_compare(self, file_path: str):
         """Compare current setup with a package list file"""
@@ -837,8 +835,10 @@ class KoalasCLI:
 
         except FileNotFoundError:
             print(f"❌ File not found: {file_path}")
+            raise SystemExit(1)
         except Exception as e:
             print(f"❌ Error: {e}")
+            raise SystemExit(1)
 
     async def cmd_rollback_list(self):
         """List rollback snapshots"""
@@ -862,7 +862,7 @@ class KoalasCLI:
             else:
                 date = ts.strftime('%Y-%m-%d %H:%M')
 
-            apps_count = len(snapshot.get('installed_apps', []))
+            apps_count = snapshot['app_count']
             desc = snapshot.get('description', 'No description')[:40]
             print(f"{snapshot['id']:<25} {date:<20} {apps_count:<10} {desc}")
 
@@ -876,30 +876,12 @@ class KoalasCLI:
         snapshots = self.rollback_manager.list_snapshots()
         snapshot = next((s for s in snapshots if s['id'] == snapshot_id), None)
         if snapshot:
-            print(f"   Apps tracked: {len(snapshot.get('installed_apps', []))}")
+            print(f"   Apps tracked: {snapshot['app_count']}")
 
     async def cmd_rollback_restore(self, snapshot_id: str):
-        """Restore to a rollback snapshot"""
-        print(f"🔄 Restoring to snapshot: {snapshot_id}")
-
-        result = await self.rollback_manager.rollback_to_snapshot(snapshot_id)
-
-        if result['success']:
-            print(f"✅ Rollback successful!")
-            print(f"   Removed: {len(result['removed'])} apps")
-            print(f"   Added: {len(result['added'])} apps")
-
-            if result['removed']:
-                print("\n   Removed apps:")
-                for app in result['removed']:
-                    print(f"     - {app}")
-
-            if result['added']:
-                print("\n   Added apps:")
-                for app in result['added']:
-                    print(f"     + {app}")
-        else:
-            print(f"❌ Rollback failed: {result.get('error', 'Unknown error')}")
+        if not self.rollback_manager.get_snapshot(snapshot_id):
+            raise ValueError("Snapshot not found")
+        raise ValueError("Restore is unavailable. Snapshots are inventories only.")
 
     async def cmd_plugin_list(self):
         """List loaded plugins"""
@@ -927,6 +909,7 @@ class KoalasCLI:
             print(f"✅ Plugin loaded successfully")
         else:
             print(f"❌ Failed to load plugin")
+            raise SystemExit(1)
 
     async def cmd_plugin_reload(self, name: str):
         """Reload a plugin"""
@@ -937,6 +920,7 @@ class KoalasCLI:
             print(f"✅ Plugin reloaded successfully")
         else:
             print(f"❌ Failed to reload plugin")
+            raise SystemExit(1)
 
     async def cmd_sync_status(self):
         """Check cloud sync status"""
@@ -951,34 +935,10 @@ class KoalasCLI:
             print(f"Sync path: {status.get('sync_path', 'Not configured')}")
 
     async def cmd_sync_push(self):
-        """Push profile to cloud"""
-        print("☁️  Pushing profile to cloud...")
-
-        # Create a profile from current state
-        profile = {
-            'name': 'current',
-            'apps': [],  # Would get from system
-            'timestamp': datetime.now().isoformat()
-        }
-
-        success = await self.cloud_sync.push_profile(profile)
-
-        if success:
-            print("✅ Profile pushed to cloud successfully")
-        else:
-            print("❌ Failed to push profile")
+        raise ValueError("Sync push is unavailable. Use export to save installed packages.")
 
     async def cmd_sync_pull(self):
-        """Pull profile from cloud"""
-        print("☁️  Pulling profile from cloud...")
-
-        profile = await self.cloud_sync.pull_profile('current')
-
-        if profile:
-            print("✅ Profile pulled from cloud successfully")
-            print(f"   Apps: {len(profile.get('apps', []))}")
-        else:
-            print("❌ No profile found in cloud")
+        raise ValueError("Sync pull is unavailable. Use import with a saved package list.")
 
     async def cmd_events(self, limit: int = 20):
         """Show recent events"""
@@ -993,7 +953,7 @@ class KoalasCLI:
         print("=" * 70)
 
         for event in history:
-            time = datetime.fromisoformat(event.timestamp).strftime('%H:%M:%S')
+            time = datetime.fromtimestamp(event.timestamp).strftime('%H:%M:%S')
             event_type = event.type.name if hasattr(event.type, 'name') else str(event.type)
             print(f"{time:<20} {event_type:<30} {event.source:<15}")
 
@@ -1023,22 +983,14 @@ class KoalasCLI:
         sync_status = self.cloud_sync.get_status()
         print(f"\nCloud Sync:")
         print(f"  Backend: {sync_status['backend']}")
-        print(f"  Enabled: {sync_status['enabled']}")
+        print(f"  Profile transfer: unavailable")
 
     def cmd_version(self):
         """Show version info"""
         print(f"🐨 Koala's Forge v{self.version}")
-        print(f"Event-Driven Architecture Release")
-        print(f"\nFeatures:")
-        print(f"  ✅ Event System")
-        print(f"  ✅ Plugin System")
-        print(f"  ✅ Rollback System")
-        print(f"  ✅ Parallel Downloads")
-        print(f"  ✅ Cloud Sync")
 
     async def cmd_health(self):
         """Check system health and dependencies"""
-        import subprocess
         import shutil
 
         print(f"\n🏥 Koala's Forge Health Check\n")
@@ -1058,41 +1010,8 @@ class KoalasCLI:
         # Check package managers
         print(f"\nPackage Managers:")
 
-        if os_name == "Darwin":  # macOS
-            # Check Homebrew
-            brew_path = shutil.which('brew')
-            if brew_path:
-                try:
-                    result = subprocess.run(['brew', '--version'],
-                                          capture_output=True, text=True, timeout=5)
-                    version = result.stdout.split('\n')[0].replace('Homebrew ', '')
-                    print(f"  Homebrew: {version} ✅")
-                except:
-                    print(f"  Homebrew: Found but version check failed ⚠️")
-            else:
-                print(f"  Homebrew: Not found ❌")
-                print(f"    Install: /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"")
-
-        elif os_name == "Linux":
-            # Check apt
-            apt_path = shutil.which('apt')
-            if apt_path:
-                try:
-                    result = subprocess.run(['apt', '--version'],
-                                          capture_output=True, text=True, timeout=5)
-                    version = result.stdout.split('\n')[0]
-                    print(f"  apt: {version} ✅")
-                except:
-                    print(f"  apt: Found ✅")
-            else:
-                print(f"  apt: Not found")
-
-            # Check snap
-            snap_path = shutil.which('snap')
-            if snap_path:
-                print(f"  snap: Found ✅")
-            else:
-                print(f"  snap: Not found")
+        brew = shutil.which('brew')
+        print("  Homebrew:", brew or "not found")
 
         # Check dependencies
         print(f"\nKoala's Forge Components:")
@@ -1118,12 +1037,12 @@ class KoalasCLI:
 
         # Overall health
         print(f"\n{'='*50}")
-        if os_name == "Darwin" and not shutil.which('brew'):
-            print("⚠️  Warning: Homebrew not found. Install it to use Koala's Forge.")
-        elif os_name == "Linux" and not shutil.which('apt'):
-            print("⚠️  Warning: No supported package manager found.")
+        if os_name not in ('Darwin', 'Linux') or not self.installer.packages_db:
+            print("No supported package catalog available.")
+        elif not brew:
+            print("Homebrew is required for installs. Browsing and dry runs are available.")
         else:
-            print("✅ System is healthy and ready to use!")
+            print("Homebrew detected. Check individual app compatibility with a dry run.")
 
     async def cmd_config_show(self):
         """Show current configuration"""
@@ -1145,7 +1064,7 @@ class KoalasCLI:
 
         if value is None:
             print(f"❌ Configuration key '{key}' not found")
-            print(f"\n💡 Use 'koala config show' to see all available keys")
+            raise SystemExit(1)
         else:
             print(f"{key} = {value}")
 
@@ -1167,7 +1086,7 @@ class KoalasCLI:
             print(f"✅ Set {key} = {typed_value}")
             print(f"💾 Configuration saved to {self.config.config_file}")
         else:
-            print(f"❌ Failed to save configuration")
+            raise ValueError("Failed to save configuration")
 
     async def cmd_config_init(self):
         """Initialize configuration file with defaults"""
@@ -1181,7 +1100,7 @@ class KoalasCLI:
             print(f"📁 Location: {self.config.config_file}")
             print(f"\n💡 Edit the file directly or use 'koala config set <key> <value>'")
         else:
-            print(f"❌ Failed to create configuration file")
+            raise ValueError("Failed to create configuration file")
 
     async def cmd_doctor(self, fix: bool = False):
         """Diagnose and optionally fix common issues"""
@@ -1194,20 +1113,10 @@ class KoalasCLI:
         issues_found = []
         fixes_applied = []
 
-        # Check 1: Homebrew installation (macOS)
+        # Check 1: Homebrew installation
         os_name = self.installer.platform_info['os']
-        if os_name == "Darwin":
-            if not shutil.which('brew'):
-                issues_found.append("Homebrew is not installed")
-                if fix:
-                    print("🔧 Installing Homebrew...")
-                    try:
-                        subprocess.run(['/bin/bash', '-c',
-                                      '$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)'],
-                                     check=True)
-                        fixes_applied.append("Installed Homebrew")
-                    except:
-                        print("  ❌ Failed to install Homebrew automatically")
+        if os_name in ('Darwin', 'Linux') and not shutil.which('brew'):
+            issues_found.append("Homebrew is needed for installs. See https://brew.sh/")
 
         # Check 2: Plugin directory
         plugin_dir = Path.home() / '.koalas-forge' / 'plugins'
@@ -1274,6 +1183,8 @@ class KoalasCLI:
 
     async def cmd_cleanup(self, keep: int = 10, dry_run: bool = False):
         """Clean up old rollback snapshots"""
+        if keep < 0:
+            raise ValueError("Keep must be nonnegative")
         snapshots = self.rollback_manager.list_snapshots()
 
         if len(snapshots) <= keep:
@@ -1366,23 +1277,22 @@ class KoalasCLI:
             all_packages = self.installer.list_packages()
             to_verify = [pkg.name.lower().replace(' ', '-') for pkg in all_packages]
 
-        verified_count = 0
+        verified_count = len(to_verify)
         installed_count = 0
         missing_count = 0
         missing_packages = []
 
         for pkg_name in to_verify:
             if await self.installer.is_installed(pkg_name):
-                verified_count += 1
                 installed_count += 1
                 print(f"  ✅ {pkg_name}")
             else:
                 # Check if it was supposed to be installed
                 last_action = self.history.get_last_action(pkg_name)
-                if last_action and last_action.action == 'install' and last_action.success:
+                if packages or (last_action and last_action.action == 'install' and last_action.success):
                     missing_count += 1
                     missing_packages.append(pkg_name)
-                    print(f"  ⚠️  {pkg_name} - Installed before but now missing!")
+                    print(f"  ⚠️  {pkg_name} - Not detected")
 
         print(f"\n{'='*80}")
         print(f"📊 Verification Results:")
@@ -1391,10 +1301,12 @@ class KoalasCLI:
 
         if missing_packages:
             print(f"   ⚠️  Missing: {missing_count}")
-            print(f"\n   Packages that were installed but are now missing:")
+            print(f"\n   Packages not detected:")
             for pkg in missing_packages:
                 print(f"     - {pkg}")
             print(f"\n   💡 Run './koala install {' '.join(missing_packages)}' to reinstall")
+
+            raise SystemExit(1)
 
     async def cmd_privacy(self, action: str = None, key: str = None, value: str = None):
         """Manage privacy settings for history tracking"""
@@ -1428,6 +1340,7 @@ class KoalasCLI:
             confirm = input("Type 'yes' to confirm: ")
             if confirm.lower() == 'yes':
                 self.enhanced_history.clear_all_history(confirm=True)
+                self.history.clear_history()
             else:
                 print("❌ Cancelled")
 
@@ -1440,9 +1353,13 @@ class KoalasCLI:
             print("✅ History tracking enabled")
 
         elif action == 'set' and key and value:
+            if key not in ('auto_clear_days', 'anonymize_packages', 'track_system_state', 'track_performance'):
+                raise ValueError("Unknown privacy setting")
             # Set a privacy configuration value
             if key in ['auto_clear_days']:
                 value = int(value)
+                if value < 0:
+                    raise ValueError("Days must be nonnegative")
             elif key in ['anonymize_packages', 'track_system_state', 'track_performance']:
                 value = value.lower() in ['true', 'yes', '1']
 
@@ -1455,57 +1372,37 @@ class KoalasCLI:
 
         else:
             print("❌ Invalid privacy command. Use: status, clear, disable, enable, set, export")
+            raise SystemExit(1)
 
     async def cmd_self_test(self, quick: bool = False):
         """Run self-tests to verify Koala's Forge is working correctly"""
         print(f"\n🧪 Running Self-Tests...\n")
 
-        if quick:
-            # Run only essential tests
-            test_methods = [
-                self.self_test.test_core_systems,
-                self.self_test.test_cli_commands,
-            ]
-            suite_name = "Quick Test"
-        else:
-            # Run all tests
-            suite = await self.self_test.run_all_tests()
+        suite = await self.self_test.run_all_tests(quick=quick)
 
-            # Display results
-            print(f"{'='*80}")
-            print(f"📊 Test Results: {suite.summary()}\n")
+        # Display results
+        print(f"{'='*80}")
+        print(f"📊 Test Results: {suite.summary()}\n")
 
-            # Show failed tests
-            failed_tests = [r for r in suite.results if not r.passed]
-            if failed_tests:
-                print(f"❌ Failed Tests:")
-                for test in failed_tests:
-                    print(f"   • {test.name}: {test.message}")
-                print()
+        # Show failed tests
+        failed_tests = [r for r in suite.results if not r.passed]
+        if failed_tests:
+            print(f"❌ Failed Tests:")
+            for test in failed_tests:
+                print(f"   • {test.name}: {test.message}")
+            print()
 
-            # Show passed tests summary
-            passed_tests = [r for r in suite.results if r.passed]
-            if passed_tests:
-                print(f"✅ Passed {len(passed_tests)} test(s)")
+        # Show passed tests summary
+        passed_tests = [r for r in suite.results if r.passed]
+        if passed_tests:
+            print(f"✅ Passed {len(passed_tests)} test(s)")
 
-            # Performance summary
-            total_time = sum(r.duration_ms for r in suite.results)
-            print(f"\n⏱️  Total test time: {total_time:.0f}ms")
+        # Performance summary
+        total_time = sum(r.duration_ms for r in suite.results)
+        print(f"\n⏱️  Total test time: {total_time:.0f}ms")
 
-            # Recommendations
-            if not suite.passed:
-                print(f"\n💡 Recommendations:")
-
-                # Check for specific issues
-                for test in failed_tests:
-                    if 'Homebrew' in test.name:
-                        print(f"   • Install Homebrew: /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"")
-                    elif 'Memory' in test.name:
-                        print(f"   • High memory usage detected. Consider restarting.")
-                    elif 'Command' in test.name:
-                        print(f"   • CLI commands failing. Run './koala doctor --fix'")
-
-            return suite
+        if not suite.passed:
+            raise SystemExit(1)
 
     async def cmd_breakages(self, package: str = None, days: int = 7):
         """View recent breakage events"""
@@ -1612,12 +1509,12 @@ class KoalasCLI:
 
         try:
             from src.dashboard.server import launch_dashboard
-            await launch_dashboard(open_browser=True, open_electron=True)
+            await launch_dashboard(open_browser=True, open_electron=False)
         except KeyboardInterrupt:
             print("\n👋 Dashboard stopped")
         except Exception as e:
             print(f"❌ Error launching dashboard: {e}")
-            print("💡 Try: pip install electron-python")
+            raise SystemExit(1)
 
     async def cmd_recommend(self):
         """Get smart package recommendations"""
@@ -1670,7 +1567,7 @@ async def main():
     # Update command
     update_parser = subparsers.add_parser('update', aliases=['u', 'upgrade'], help='Update applications')
     update_parser.add_argument('apps', nargs='*', help='Applications to update')
-    update_parser.add_argument('--all', action='store_true', help='Update all installed applications')
+    update_parser.add_argument('--all', action='store_true', help='Unavailable')
 
     # Uninstall command
     uninstall_parser = subparsers.add_parser('uninstall', aliases=['remove', 'rm', 'r'], help='Uninstall applications')
@@ -1728,7 +1625,7 @@ async def main():
     rollback_create = rollback_subparsers.add_parser('create', help='Create snapshot')
     rollback_create.add_argument('name', help='Snapshot description')
 
-    rollback_restore = rollback_subparsers.add_parser('restore', help='Restore snapshot')
+    rollback_restore = rollback_subparsers.add_parser('restore', help='Unavailable (inventory only)')
     rollback_restore.add_argument('id', help='Snapshot ID')
 
     # Plugin commands
@@ -1748,8 +1645,8 @@ async def main():
     sync_subparsers = sync_parser.add_subparsers(dest='sync_cmd')
 
     sync_subparsers.add_parser('status', help='Check sync status')
-    sync_subparsers.add_parser('push', help='Push to cloud')
-    sync_subparsers.add_parser('pull', help='Pull from cloud')
+    sync_subparsers.add_parser('push', help='Unavailable')
+    sync_subparsers.add_parser('pull', help='Unavailable')
 
     # Config commands
     config_parser = subparsers.add_parser('config', help='Configuration management')
@@ -1815,7 +1712,7 @@ async def main():
 
     subparsers.add_parser('recommend', help='Get smart package recommendations')
 
-    subparsers.add_parser('dashboard', help='Launch web dashboard and GUI')
+    subparsers.add_parser('dashboard', help='Launch local web dashboard')
 
     subparsers.add_parser('version', aliases=['v'], help='Show version info')
 
@@ -1825,17 +1722,8 @@ async def main():
         parser.print_help()
         return
 
-    cli = KoalasCLI()
-
-    # Check for updates (once per day, cached)
     try:
-        updater = get_update_checker(cli.version)
-        updater.notify_if_update_available()
-    except:
-        pass  # Don't let update check break the CLI
-
-    # Route to appropriate command
-    try:
+        cli = KoalasCLI()
         if args.command in ('install', 'i'):
             await cli.cmd_install(args.apps, args.yes,
                                 dry_run=getattr(args, 'dry_run', False),
@@ -1948,13 +1836,7 @@ async def main():
             await cli.cmd_verify(packages if packages else None)
 
         elif args.command == 'privacy':
-            if hasattr(args, 'privacy_cmd'):
-                await cli.cmd_privacy(
-                    action=args.privacy_cmd,
-                    days=getattr(args, 'days', None)
-                )
-            else:
-                await cli.cmd_privacy('status')
+            await cli.cmd_privacy(args.action, args.key, args.value)
 
         elif args.command == 'self-test':
             await cli.cmd_self_test(

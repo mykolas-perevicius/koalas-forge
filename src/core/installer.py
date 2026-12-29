@@ -6,6 +6,7 @@ Handles actual package installation using platform package managers
 import asyncio
 import subprocess
 import platform
+import re
 import yaml
 from pathlib import Path
 from typing import Dict, List, Optional, Any
@@ -36,8 +37,6 @@ class Package:
     platforms: List[str]
     install_type: str
     category: str = "other"
-    post_install: Optional[str] = None
-    pre_install: Optional[str] = None
     notes: Optional[str] = None
     priority: str = "medium"
     size: Optional[str] = None
@@ -79,8 +78,6 @@ class PackageInstaller:
                     platforms=app.get('platforms', []),
                     install_type=app.get('install_type', 'brew'),
                     category=category,
-                    post_install=app.get('post_install'),
-                    pre_install=app.get('pre_install'),
                     notes=app.get('notes'),
                     priority=app.get('priority', 'medium'),
                     size=app.get('size'),
@@ -97,6 +94,7 @@ class PackageInstaller:
         for pkg_name, pkg in self.packages_db.items():
             if (query in pkg_name.lower() or
                 query in pkg.name.lower() or
+                query in pkg.package.lower() or
                 query in pkg.category.lower() or
                 (pkg.notes and query in pkg.notes.lower())):
                 results.append(pkg)
@@ -106,7 +104,9 @@ class PackageInstaller:
     def get_package(self, name: str) -> Optional[Package]:
         """Get package by name"""
         name = name.lower().replace(' ', '-')
-        return self.packages_db.get(name)
+        return self.packages_db.get(name) or next(
+            (pkg for pkg in self.packages_db.values() if pkg.package.lower() == name), None
+        )
 
     def list_packages(self, category: Optional[str] = None) -> List[Package]:
         """List all packages, optionally filtered by category"""
@@ -128,25 +128,22 @@ class PackageInstaller:
         if not pkg:
             return False
 
-        # Determine package manager command
-        if self.platform_info['os'] == 'Darwin':  # macOS
-            if pkg.install_type == 'cask':
-                cmd = ['brew', 'list', '--cask', pkg.package]
-            else:
-                cmd = ['brew', 'list', pkg.package]
+        try:
+            self._build_install_command(pkg)
+        except ValueError:
+            return False
 
-        elif self.platform_info['os'] == 'Linux':
-            # Try common package managers
-            if pkg.install_type == 'apt':
-                cmd = ['dpkg', '-l', pkg.package]
-            elif pkg.install_type == 'snap':
-                cmd = ['snap', 'list', pkg.package]
-            else:
-                cmd = ['which', pkg.package]
-
+        if pkg.install_type in ('brew', 'cask'):
+            kind = '--cask' if pkg.install_type == 'cask' else '--formula'
+            cmd = ['brew', 'list', kind, pkg.package]
+        elif pkg.install_type == 'apt':
+            cmd = ['dpkg-query', '-W', '-f=${Status}', pkg.package]
+        elif pkg.install_type == 'snap':
+            cmd = ['snap', 'list', pkg.package]
+        elif pkg.install_type == 'dnf':
+            cmd = ['rpm', '-q', pkg.package]
         else:
-            # Windows
-            return False  # TODO: Implement Windows detection
+            return False
 
         try:
             result = subprocess.run(
@@ -154,11 +151,13 @@ class PackageInstaller:
                 capture_output=True,
                 timeout=5
             )
+            if pkg.install_type == 'apt':
+                return result.returncode == 0 and result.stdout == b'install ok installed'
             return result.returncode == 0
         except Exception:
             return False
 
-    async def install(self, package_name: str, dry_run: bool = False) -> Dict[str, Any]:
+    async def install(self, package_name: str, dry_run: bool = False, force: bool = False) -> Dict[str, Any]:
         """
         Install a package with event system integration
 
@@ -182,10 +181,21 @@ class PackageInstaller:
             ))
             return {'success': False, 'error': 'Package not found'}
 
-        # Check if already installed
-        if await self.is_installed(package_name):
-            print(f"  ℹ️  {pkg.name} is already installed")
-            return {'success': True, 'already_installed': True}
+        try:
+            install_cmd = self._build_install_command(pkg)
+        except ValueError as exc:
+            return {'success': False, 'error': str(exc)}
+        if not dry_run and await self.is_installed(package_name):
+            if not force:
+                print(f"  ℹ️  {pkg.name} is already installed")
+                return {'success': True, 'already_installed': True}
+            if pkg.install_type not in ('brew', 'cask'):
+                return {'success': False, 'error': 'Reinstall requires Homebrew'}
+            install_cmd[1] = 'reinstall'
+
+        if dry_run:
+            print(f"  🔍 Would run: {' '.join(install_cmd)}")
+            return {'success': True, 'dry_run': True, 'command': install_cmd}
 
         # Emit install started event
         await self.event_bus.emit(Event(
@@ -199,27 +209,11 @@ class PackageInstaller:
         ))
 
         try:
-            # Run pre-install script if exists
-            if pkg.pre_install and not dry_run:
-                await self._run_script(pkg.pre_install, f"Pre-install for {pkg.name}")
-
-            # Build install command
-            install_cmd = self._build_install_command(pkg)
-
-            if dry_run:
-                print(f"  🔍 Would run: {' '.join(install_cmd)}")
-                return {'success': True, 'dry_run': True, 'command': install_cmd}
-
             # Execute installation
             print(f"  ⬇️  Installing {pkg.name}...")
             result = await self._run_command(install_cmd, pkg.name)
 
             if result['success']:
-                # Run post-install script if exists
-                if pkg.post_install:
-                    print(f"  ⚙️  Running post-install script...")
-                    await self._run_script(pkg.post_install, f"Post-install for {pkg.name}")
-
                 # Emit success event
                 await self.event_bus.emit(Event(
                     type=EventType.INSTALL_COMPLETED,
@@ -262,30 +256,26 @@ class PackageInstaller:
             return {'success': False, 'error': error_msg}
 
     def _build_install_command(self, pkg: Package) -> List[str]:
-        """Build installation command based on platform and package type"""
-        if self.platform_info['os'] == 'Darwin':  # macOS
-            if pkg.install_type == 'cask':
+        """Only catalog identifiers may become package manager arguments."""
+        if not re.fullmatch(r'(?:[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*/)?[A-Za-z0-9][A-Za-z0-9@+_.-]*', pkg.package):
+            raise ValueError("Invalid package identifier")
+        system = self.platform_info['os']
+        platform_id = {'Darwin': 'mac', 'Linux': 'linux', 'Windows': 'windows'}.get(system)
+        if platform_id in pkg.platforms:
+            if system == 'Darwin' and pkg.install_type == 'cask':
                 return ['brew', 'install', '--cask', pkg.package]
-            else:
+            if system in ('Darwin', 'Linux') and pkg.install_type == 'brew':
                 return ['brew', 'install', pkg.package]
-
-        elif self.platform_info['os'] == 'Linux':
-            if pkg.install_type == 'apt':
-                return ['sudo', 'apt-get', 'install', '-y', pkg.package]
-            elif pkg.install_type == 'snap':
+            if system == 'Linux' and pkg.install_type in ('apt', 'dnf'):
+                manager = 'apt-get' if pkg.install_type == 'apt' else 'dnf'
+                return ['sudo', manager, 'install', '-y', pkg.package]
+            if system == 'Linux' and pkg.install_type == 'snap':
                 return ['sudo', 'snap', 'install', pkg.package]
-            elif pkg.install_type == 'dnf':
-                return ['sudo', 'dnf', 'install', '-y', pkg.package]
-            else:
-                return ['brew', 'install', pkg.package]
-
-        else:  # Windows
-            if pkg.install_type == 'winget':
+            if system == 'Windows' and pkg.install_type == 'winget':
                 return ['winget', 'install', pkg.package, '-e']
-            elif pkg.install_type == 'choco':
+            if system == 'Windows' and pkg.install_type == 'choco':
                 return ['choco', 'install', pkg.package, '-y']
-
-        return []
+        raise ValueError(f"{pkg.name} ({pkg.install_type}) is unsupported on {system}")
 
     async def _run_command(self, cmd: List[str], app_name: str) -> Dict[str, Any]:
         """Run installation command asynchronously"""
@@ -296,28 +286,22 @@ class PackageInstaller:
                 stderr=asyncio.subprocess.PIPE
             )
 
-            stdout, stderr = await process.communicate()
+            try:
+                stdout, stderr = await process.communicate()
+            except asyncio.CancelledError:
+                if process.returncode is None:
+                    process.kill()
+                await process.wait()
+                raise
 
             if process.returncode == 0:
                 return {'success': True}
             else:
-                error = stderr.decode() if stderr else 'Unknown error'
+                error = (stderr or stdout).decode(errors='replace').strip() or f'Exit {process.returncode}'
                 return {'success': False, 'error': error}
 
         except Exception as e:
             return {'success': False, 'error': str(e)}
-
-    async def _run_script(self, script: str, description: str):
-        """Run a shell script"""
-        try:
-            process = await asyncio.create_subprocess_shell(
-                script,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-            await process.communicate()
-        except Exception as e:
-            print(f"  ⚠️  Warning: {description} failed: {e}")
 
     async def uninstall(self, package_name: str) -> Dict[str, Any]:
         """Uninstall a package"""
@@ -326,10 +310,12 @@ class PackageInstaller:
         if not pkg:
             return {'success': False, 'error': 'Package not found'}
 
-        # Check if installed
-        if not await self.is_installed(package_name):
-            print(f"  ℹ️  {pkg.name} is not installed")
-            return {'success': True, 'not_installed': True}
+        try:
+            self._build_install_command(pkg)
+        except ValueError as exc:
+            return {'success': False, 'error': str(exc)}
+        if self.platform_info['os'] != 'Darwin':
+            return {'success': False, 'error': 'This operation requires macOS'}
 
         # Emit uninstall started event
         await self.event_bus.emit(Event(
@@ -339,16 +325,8 @@ class PackageInstaller:
         ))
 
         try:
-            # Build uninstall command
-            if self.platform_info['os'] == 'Darwin':
-                if pkg.install_type == 'cask':
-                    cmd = ['brew', 'uninstall', '--cask', pkg.package]
-                else:
-                    cmd = ['brew', 'uninstall', pkg.package]
-            else:
-                # TODO: Add Linux/Windows uninstall commands
-                return {'success': False, 'error': 'Uninstall not yet supported on this platform'}
-
+            kind = '--cask' if pkg.install_type == 'cask' else '--formula'
+            cmd = ['brew', 'uninstall', kind, pkg.package]
             print(f"  🗑️  Uninstalling {pkg.name}...")
             result = await self._run_command(cmd, pkg.name)
 
@@ -360,6 +338,12 @@ class PackageInstaller:
                 ))
                 print(f"  ✅ {pkg.name} uninstalled successfully")
 
+            else:
+                await self.event_bus.emit(Event(
+                    type=EventType.UNINSTALL_FAILED,
+                    data={'app': pkg.name, 'error': result.get('error')},
+                    source='installer'
+                ))
             return result
 
         except Exception as e:
@@ -377,6 +361,13 @@ class PackageInstaller:
         if not pkg:
             return {'success': False, 'error': 'Package not found'}
 
+        try:
+            self._build_install_command(pkg)
+        except ValueError as exc:
+            return {'success': False, 'error': str(exc)}
+        if self.platform_info['os'] != 'Darwin':
+            return {'success': False, 'error': 'This operation requires macOS'}
+
         # Emit update started event
         await self.event_bus.emit(Event(
             type=EventType.UPDATE_STARTED,
@@ -385,13 +376,8 @@ class PackageInstaller:
         ))
 
         try:
-            # Build update command
-            if self.platform_info['os'] == 'Darwin':
-                cmd = ['brew', 'upgrade', pkg.package]
-            else:
-                # TODO: Add Linux/Windows update commands
-                return {'success': False, 'error': 'Update not yet supported on this platform'}
-
+            kind = '--cask' if pkg.install_type == 'cask' else '--formula'
+            cmd = ['brew', 'upgrade', kind, pkg.package]
             print(f"  ⬆️  Updating {pkg.name}...")
             result = await self._run_command(cmd, pkg.name)
 
@@ -403,6 +389,12 @@ class PackageInstaller:
                 ))
                 print(f"  ✅ {pkg.name} updated successfully")
 
+            else:
+                await self.event_bus.emit(Event(
+                    type=EventType.UPDATE_FAILED,
+                    data={'app': pkg.name, 'error': result.get('error')},
+                    source='installer'
+                ))
             return result
 
         except Exception as e:

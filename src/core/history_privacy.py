@@ -351,7 +351,7 @@ class EnhancedHistory:
         for b in self._breakages:
             summary = {
                 'timestamp': b.timestamp,
-                'suspected_cause': self.anonymize_package_name(b.suspected_cause),
+                'suspected_cause': 'redacted',
                 'affected_count': len(b.affected_packages),
                 'error_type': b.error_type,
                 'confidence': b.confidence
