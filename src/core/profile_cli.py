@@ -1,0 +1,155 @@
+"""CLI and resumable execution for the portable profile planner."""
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+
+from .profiles import (InventoryError, READY, capture, inventory, plan, profile,
+                       query, read_document, render)
+
+
+def add_commands(commands):
+    options = 'Ready profiles: ' + ', '.join(READY)
+    preview = commands.add_parser('plan', help='Preview a profile', description=options)
+    preview.add_argument('profile', help='Ready name or JSON profile')
+    preview.add_argument('--json', action='store_true', help='Emit a reviewable plan')
+    apply = commands.add_parser('apply', help='Run a reviewed plan', description=options)
+    apply.add_argument('profile', help='Ready name, JSON profile or saved JSON plan')
+    apply.add_argument('--resume', action='store_true', help='Continue an interrupted run')
+    save = commands.add_parser('capture', help='Write a portable JSON profile')
+    save.add_argument('output', nargs='?', default='-', help='New file or - for stdout')
+
+
+def write_atomic(path, data):
+    with tempfile.NamedTemporaryFile('w', dir=path.parent, delete=False) as temp:
+        json.dump(data, temp)
+    os.replace(temp.name, path)
+
+
+@contextmanager
+def exclusive(directory):
+    """Release the machine-local lock even if the applying process is killed."""
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (directory / 'apply.lock').open('a+b') as lock:
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise ValueError('Another apply is in progress') from None
+        yield
+
+
+def execute(row, manager):
+    env = {**os.environ, 'HOMEBREW_NO_AUTO_UPDATE': '1',
+           'HOMEBREW_NO_INSTALL_CLEANUP': '1', 'HOMEBREW_NO_AUTOREMOVE': '1',
+           'HOMEBREW_NO_INSTALL_UPGRADE': '1', 'HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK': '1'}
+    # No shell, no rollback command and no implicit retry.
+    result = subprocess.run(row['argv'], env=env)
+    if result.returncode:
+        raise InventoryError(f"{row['id']} failed (exit {result.returncode})")
+    installed, _, outdated = inventory(manager, updates=row['action'] == 'upgrade')
+    if row['package'] not in installed or row['package'] in outdated:
+        raise InventoryError(f"Could not verify {row['id']}")
+    if manager == 'apt':
+        actual = query('dpkg-query', '-W', '-f=${Version}', row['package']).strip()
+        if actual != row['argv'][-1].split('=', 1)[1]:
+            raise InventoryError(f"Unexpected version for {row['id']}")
+
+
+def apply_document(document, resume=False):
+    saved = 'steps' in document if isinstance(document, dict) else False
+    source = profile(document['profile'] if saved and 'profile' in document else document)
+    key = hashlib.sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()
+    directory = Path.home() / '.koalas-forge' / 'apply'
+    checkpoint = directory / (key + '.json')
+    with exclusive(directory):
+        current = plan(source)
+        if resume:
+            if not checkpoint.exists():
+                raise ValueError('No unfinished run for this profile')
+            progress = json.loads(checkpoint.read_bytes())
+            original = progress['plan']
+            if saved and original != document:
+                raise ValueError('Saved plan does not match the interrupted run')
+        else:
+            if saved and current != document:
+                raise ValueError('Plan changed or was edited. Run plan again.')
+            original = current
+            progress = {'plan': original, 'done': []}
+
+        # Even on resume, execute only freshly generated argv. Never treat a
+        # profile, saved plan or checkpoint as executable input.
+        if original['profile'] != source or original['manager'] != current['manager']:
+            raise ValueError('Profile or manager changed')
+        pending = []
+        for before, now in zip(original['steps'], current['steps'], strict=True):
+            if before['id'] != now['id']:
+                raise ValueError('Profile order changed')
+            if before['action'] not in ('install', 'upgrade') or before['id'] in progress['done']:
+                continue
+            if now['action'] == 'skip' and now['reason'] != 'Held by package manager':
+                continue
+            if now != before:
+                raise ValueError(f"Plan changed for {now['id']}. Review a fresh plan.")
+            pending.append(now)
+
+        blocked = any(row['action'] == 'cannot-do' for row in original['steps'])
+        print(render(original if not resume else {**current, 'steps': pending}))
+        if blocked:
+            print('Some apps cannot be set up. They will be left alone.', file=sys.stderr)
+        if pending:
+            answer = input(f'Run these {len(pending)} command(s)? [y/N] ')
+            if answer.strip().lower() not in ('y', 'yes'):
+                print('Cancelled. No commands ran.', file=sys.stderr)
+                return 1
+            write_atomic(checkpoint, progress)
+            for row in pending:
+                print(row['command'], flush=True)
+                try:
+                    execute(row, current['manager'])
+                except (InventoryError, OSError, KeyboardInterrupt):
+                    print('Stopped. Use apply with the same input and --resume.', file=sys.stderr)
+                    raise
+                progress['done'].append(row['id'])
+                write_atomic(checkpoint, progress)
+        if resume or pending:
+            checkpoint.unlink(missing_ok=True)
+        return 1 if blocked else 0
+
+
+def run(args):
+    try:
+        if args.command == 'capture':
+            text = json.dumps(capture(), indent=2)
+            if args.output == '-':
+                print(text)
+            else:
+                with Path(args.output).open('x', encoding='utf-8') as out:
+                    print(text, file=out)
+        elif args.command == 'plan':
+            result = plan(read_document(args.profile))
+            print(json.dumps(result, indent=2) if args.json else render(result))
+        else:
+            signal.signal(signal.SIGINT, signal.default_int_handler)
+            signal.signal(signal.SIGTERM, signal.default_int_handler)
+            return apply_document(read_document(args.profile), args.resume)
+        return 0
+    except KeyboardInterrupt:
+        print('Interrupted.', file=sys.stderr)
+        return 130
+    except EOFError:
+        print('Confirmation required. No commands ran.', file=sys.stderr)
+        return 1
+    except (InventoryError, ValueError, OSError, KeyError, TypeError) as exc:
+        print(f'Error: {exc}', file=sys.stderr)
+        return 1

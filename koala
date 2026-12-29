@@ -4,6 +4,9 @@
 A powerful command-line interface for managing your app installations.
 
 Usage:
+  koala plan <profile> [--json]       Preview a portable app profile
+  koala apply <profile|plan> [--resume] Run reviewed changes after confirmation
+  koala capture [file]                Share known app IDs
   koala install <app1> <app2> ...     Install applications (alias: i)
   koala update <app1> [app2]         Update applications (aliases: u, upgrade)
   koala uninstall <app1> <app2>       Uninstall applications (aliases: remove, rm, r)
@@ -42,19 +45,8 @@ import json
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent))
 
-try:
-    from src.core.event_system import get_event_bus
-    from src.core.plugin_system import PluginManager
-    from src.core.rollback_system import RollbackManager
-    from src.core.cloud_sync import CloudSyncManager
-    from src.core.installer import get_installer
-    from src.core.config import get_config
-    from src.core.history import get_history
-    from src.core.history_privacy import get_enhanced_history
-    from src.core.self_test import get_self_test
-    from src.core.dependency_resolver import get_dependency_resolver
-except ModuleNotFoundError as exc:
-    sys.exit(f"Missing {exc.name}. In a virtual environment, run python -m pip install -r requirements.txt")
+from src.core import profile_cli
+
 from datetime import datetime
 
 
@@ -62,6 +54,15 @@ class KoalasCLI:
     """Main CLI application"""
 
     def __init__(self):
+        # Keep the profile commands and --help usable with Python alone.
+        from src.core.event_system import get_event_bus
+        from src.core.plugin_system import PluginManager
+        from src.core.rollback_system import RollbackManager
+        from src.core.installer import get_installer
+        from src.core.config import get_config
+        from src.core.history import get_history
+        from src.core.self_test import get_self_test
+
         self.event_bus = get_event_bus()
         self.plugin_manager = PluginManager(self.event_bus)
         self.rollback_manager = RollbackManager()
@@ -73,14 +74,17 @@ class KoalasCLI:
 
     @cached_property
     def enhanced_history(self):
+        from src.core.history_privacy import get_enhanced_history
         return get_enhanced_history()
 
     @cached_property
     def cloud_sync(self):
+        from src.core.cloud_sync import CloudSyncManager
         return CloudSyncManager()
 
     @cached_property
     def dependency_resolver(self):
+        from src.core.dependency_resolver import get_dependency_resolver
         return get_dependency_resolver()
 
     async def cmd_install(self, apps: List[str], yes: bool = False, dry_run: bool = False, sequential: bool = False, force: bool = False):
@@ -1556,6 +1560,8 @@ async def main():
 
     subparsers = parser.add_subparsers(dest='command', help='Command to run')
 
+    profile_cli.add_commands(subparsers)
+
     # Install command
     install_parser = subparsers.add_parser('install', aliases=['i'], help='Install applications')
     install_parser.add_argument('apps', nargs='+', help='Applications to install')
@@ -1722,6 +1728,9 @@ async def main():
         parser.print_help()
         return
 
+    if args.command in ('plan', 'apply', 'capture'):
+        sys.exit(profile_cli.run(args))
+
     try:
         cli = KoalasCLI()
         if args.command in ('install', 'i'):
@@ -1864,6 +1873,8 @@ async def main():
         elif args.command in ('version', 'v'):
             cli.cmd_version()
 
+    except ModuleNotFoundError as exc:
+        sys.exit(f"Missing {exc.name}. In a virtual environment, run python -m pip install -r requirements.txt")
     except KeyboardInterrupt:
         print("\n\n❌ Cancelled by user")
         sys.exit(1)
