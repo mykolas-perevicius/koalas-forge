@@ -372,29 +372,8 @@
 
         // Initialize dashboard
         async function init() {
-            await loadStats();
-            await loadPackages();
-            await loadInstalledPackages();
-
-            // Auto-refresh every 30 seconds
-            setInterval(() => {
-                loadStats();
-                loadInstalledPackages();
-            }, 30000);
-        }
-
-        // Load statistics
-        async function loadStats() {
-            try {
-                const response = await fetch('/api/stats');
-                const stats = await response.json();
-
-                document.getElementById('total-packages').textContent = stats.total_packages;
-                document.getElementById('installed-count').textContent = stats.installed_count;
-                document.getElementById('version').textContent = stats.version;
-            } catch (error) {
-                console.error('Failed to load stats:', error);
-            }
+            await Promise.all([loadPackages(), loadInstalledPackages()]);
+            setInterval(loadInstalledPackages, 30000);
         }
 
         // Load all packages
@@ -404,7 +383,9 @@
                 const data = await response.json();
                 allPackages = data.packages || [];
 
-                renderPackages(allPackages, 'all-packages');
+                document.getElementById('total-packages').textContent = allPackages.length;
+                document.getElementById('categories').textContent = new Set(allPackages.map(p => p.category)).size;
+                renderLists();
             } catch (error) {
                 console.error('Failed to load packages:', error);
                 showToast('Failed to load packages', 'error');
@@ -416,20 +397,25 @@
             try {
                 const response = await fetch('/api/installed');
                 const data = await response.json();
-                installedPackages = data.installed || [];
-
-                // Update installed badge
-                const installedFiltered = allPackages.filter(pkg =>
-                    installedPackages.includes(pkg.name)
-                );
-                renderPackages(allPackages, 'all-packages');
-                renderPackages(installedFiltered, 'installed-packages');
-
-                // Update count
+                if (data.error) {
+                    showToast(data.error, 'error');
+                    document.getElementById('installed-count').textContent = '—';
+                    return;
+                }
+                installedPackages = data.installed;
+                renderLists();
                 document.getElementById('installed-count').textContent = installedPackages.length;
             } catch (error) {
                 console.error('Failed to load installed packages:', error);
             }
+        }
+
+        function renderLists() {
+            const query = document.getElementById('search').value.toLowerCase();
+            const filtered = allPackages.filter(pkg =>
+                pkg.name.toLowerCase().includes(query) || pkg.category.toLowerCase().includes(query));
+            renderPackages(filtered, 'all-packages');
+            renderPackages(filtered.filter(p => installedPackages.includes(p.name)), 'installed-packages');
         }
 
         // Render packages
@@ -463,17 +449,11 @@
         }
 
         // Search functionality
-        document.getElementById('search').addEventListener('input', (e) => {
-            const query = e.target.value.toLowerCase();
-            const filtered = allPackages.filter(pkg =>
-                pkg.name.toLowerCase().includes(query) ||
-                (pkg.category && pkg.category.toLowerCase().includes(query))
-            );
-            renderPackages(filtered, 'all-packages');
-        });
+        document.getElementById('search').addEventListener('input', renderLists);
 
         // Install package
         async function installPackage(packageName) {
+            if (!confirm(`Install ${packageName} with Homebrew on this computer?`)) return;
             showToast(`Installing ${packageName}...`, 'info');
             addToConsole(`Installing ${packageName}...`);
 
@@ -481,7 +461,7 @@
                 const response = await fetch('/api/install', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({package: packageName})
+                    body: JSON.stringify({package: packageName, confirmed: true})
                 });
 
                 const result = await response.json();
@@ -511,7 +491,7 @@
                 const response = await fetch('/api/uninstall', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({package: packageName})
+                    body: JSON.stringify({package: packageName, confirmed: true})
                 });
 
                 const result = await response.json();

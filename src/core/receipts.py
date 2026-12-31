@@ -2,12 +2,11 @@
 import os
 from pathlib import Path
 import platform
-import re
 import shlex
 import subprocess
 import uuid
 
-from .profiles import CATALOG, MANAGERS, InventoryError, identifier, inventory, query
+from .profiles import CATALOG, MANAGERS, InventoryError, identifier, inventory, query, winget_version
 
 
 def start_receipt(doc):
@@ -31,20 +30,30 @@ def identity(app, manager):
         if len(value) == 2 and value[0] == name:
             return [name, value[1]]
     if manager == 'winget':
-        output = query('winget', 'list', '--source', 'winget', '--exact', '--id', name,
-                       '--disable-interactivity')
-        matches = re.findall(r'[ \t]+' + re.escape(name) + r'[ \t]+([0-9][\w.+~-]*)', output)
-        if len(matches) == 1:
-            return [name, matches[0]]
+        version = winget_version(name)
+        if version is not None:
+            return [name, version]
     raise InventoryError(f'Cannot confirm a unique installed version of {app}')
 
 
 def check_absent(row, receipt):
-    if row['action'] != 'install':
-        return
-    installed, _, _ = inventory(receipt['manager'], updates=False)
-    if row['id'] in receipt['before'] or row['package'] in installed:
-        raise InventoryError(f"{row['id']} is already present. Review a new plan.")
+    """False means a prior step satisfied this install without giving us ownership."""
+    manager = receipt['manager']
+    name = row['package']
+    if row['action'] == 'install' and row['id'] in receipt['before']:
+        raise InventoryError(f"{row['id']} was already present. Review a new plan.")
+    if manager == 'winget':
+        present = winget_version(name) is not None
+    else:
+        installed, held, _ = inventory(manager, updates=False)
+        if name in held:
+            raise InventoryError(f"{row['id']} is held. Review a new plan.")
+        present = name in installed
+    if row['action'] == 'upgrade':
+        if not present:
+            raise InventoryError(f"{row['id']} is no longer installed. Review a new plan.")
+        return True
+    return not present
 
 
 def removal(app, receipt):
@@ -53,16 +62,23 @@ def removal(app, receipt):
             or app in receipt['before'] or app not in receipt['installed']):
         raise ValueError(f'Refusing {app}. No new install by the last apply on this system.')
     name = identifier(app, manager)
-    installed, held, _ = inventory(manager, updates=False)
-    if name not in installed or name in held or identity(app, manager) != receipt['installed'][app]:
-        raise ValueError(f'Refusing {app}. The package is held, absent or has changed.')
+    if manager != 'winget':
+        installed, held, _ = inventory(manager, updates=False)
+        if name not in installed or name in held:
+            raise ValueError(f'Refusing {app}. The package is held or absent.')
+    if identity(app, manager) != receipt['installed'][app]:
+        raise ValueError(f'Refusing {app}. The package has changed.')
     if manager == 'apt':
         # dpkg refuses dependency breakage instead of removing dependents.
         return ([] if os.geteuid() == 0 else ['sudo']) + ['dpkg', '--remove', name]
     if manager == 'brew':
         return ['brew', 'uninstall', '--cask' if 'cask' in CATALOG[app] else '--formula', name]
-    return ['winget', 'uninstall', '--id', name, '--exact', '--source', 'winget',
-            '--version', receipt['installed'][app][1], '--disable-interactivity']
+    cmd = ['winget', 'uninstall', '--id', name, '--exact', '--source', 'winget',
+           '--disable-interactivity']
+    version = receipt['installed'][app][1]
+    if version != 'Unknown':
+        cmd.extend(['--version', version])
+    return cmd
 
 
 def undo(receipt, requested, save):
@@ -72,6 +88,8 @@ def undo(receipt, requested, save):
     # Check the entire selection before prompting, then recheck immediately before each removal.
     commands = {app: removal(app, receipt) for app in apps}
     for cmd in commands.values():
+        if cmd[0] == 'winget' and '--version' not in cmd:
+            print('WinGet reports Unknown. Only the exact package ID can be checked.')
         print(shlex.join(cmd))
     if input('Remove only these new installs? [y/N] ').strip().lower() not in ('yes', 'y'):
         print('Cancelled. Nothing was removed.')
@@ -81,8 +99,11 @@ def undo(receipt, requested, save):
             raise ValueError('Removal plan changed')
         result = subprocess.run(cmd, env={**os.environ, 'HOMEBREW_NO_AUTOREMOVE': '1',
                                           'HOMEBREW_NO_AUTO_UPDATE': '1'})
-        if result.returncode or identifier(app, receipt['manager']) in inventory(
-                receipt['manager'], updates=False)[0]:
+        manager = receipt['manager']
+        name = identifier(app, manager)
+        present = (winget_version(name) is not None if manager == 'winget'
+                   else name in inventory(manager, updates=False)[0])
+        if result.returncode or present:
             raise InventoryError(f'Could not verify removal of {app}. Stopping.')
         del receipt['installed'][app]
         receipt['undone'] = True

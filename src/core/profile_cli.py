@@ -11,7 +11,7 @@ import tempfile
 
 from . import diagnostics, receipts
 from .profiles import (InventoryError, READY, capture, inventory, plan, profile,
-                       query, read_document, render)
+                       query, read_document, render, winget_ids)
 
 
 def add_commands(commands):
@@ -67,6 +67,11 @@ def execute(row, manager):
     result = subprocess.run(row['argv'], env=env)
     if result.returncode:
         raise InventoryError(f"{row['id']} failed (exit {result.returncode})")
+    if manager == 'winget':
+        confirmed = receipts.identity(row['id'], manager)
+        if row['action'] == 'upgrade' and row['package'] in winget_ids(True):
+            raise InventoryError(f"Could not verify {row['id']}")
+        return confirmed
     installed, _, outdated = inventory(manager, updates=row['action'] == 'upgrade')
     if row['package'] not in installed or row['package'] in outdated:
         raise InventoryError(f"Could not verify {row['id']}")
@@ -132,14 +137,16 @@ def apply_document(document, resume=False):
                 write_atomic(last, receipt)
             write_atomic(checkpoint, progress)
             for row in pending:
-                print(row['command'], flush=True)
                 try:
-                    receipts.check_absent(row, receipt)
-                    execute(row, current['manager'])
-                    if row['action'] == 'install':
-                        app = row['id']
-                        receipt['installed'][app] = receipts.identity(app, current['manager'])
-                        write_atomic(last, receipt)
+                    if receipts.check_absent(row, receipt):
+                        print(row['command'], flush=True)
+                        verified = execute(row, current['manager'])
+                        if row['action'] == 'install':
+                            app = row['id']
+                            receipt['installed'][app] = verified or receipts.identity(app, current['manager'])
+                            write_atomic(last, receipt)
+                    else:
+                        print(f"{row['id']} became available during this run. Skipping without claiming it.")
                 except (InventoryError, OSError, KeyboardInterrupt):
                     print('Stopped. Use apply with the same input and --resume.', file=sys.stderr)
                     raise

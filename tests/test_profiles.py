@@ -158,13 +158,13 @@ class Profiles(unittest.TestCase):
     def test_brew_matches_kind_and_updates(self):
         self.system.return_value = 'Darwin'
         with patch.object(p, 'query', side_effect=[
-                'git\nvlc\nprivate-item\n', 'firefox\n',
+                'git\nvlc\nprivate-item\n', 'firefox\n', '',
                 json.dumps({'formulae': [{'name': 'git'}], 'casks': []})]):
             rows = p.plan({'packages': ['git', 'vlc', 'firefox']})['steps']
         self.assertEqual(rows[0]['command'], 'brew upgrade --formula git')
         self.assertEqual(rows[1]['command'], 'brew install --cask vlc')
         self.assertEqual(rows[2]['action'], 'skip')
-        with patch.object(p, 'query', side_effect=['git\n/private/path\n', 'vlc\n']):
+        with patch.object(p, 'query', side_effect=['git\n/private/path\n', 'vlc\n', '']):
             self.assertEqual(p.capture()['packages'], ['git', 'vlc'])
 
     def test_winget_exact_ids_and_upgrade(self):
@@ -263,3 +263,143 @@ class Profiles(unittest.TestCase):
         receipt = {'manager': 'apt', 'installed': {'git': ['git', '1', None]}, 'before': ['git']}
         self.assertRaises(ValueError, cli.receipts.removal, 'git', receipt)
         self.process.assert_not_called()
+
+    def test_mac_python_brings_sqlite_without_claiming_it(self):
+        self.system.return_value = 'Darwin'
+        installed = set()
+        commands = []
+        directory = self.home / '.koalas-forge' / 'apply'
+
+        def brew(argv, **kwargs):
+            args = list(argv)
+            self.assertEqual(args[0], 'brew')
+            text = ''
+            if args[1] == 'install':
+                name = args[-1]
+                commands.append(name)
+                if name == 'python@3.13':
+                    installed.add('sqlite')
+                if name == 'r':
+                    checkpoint, = [f for f in directory.glob('*.json') if f.name != 'last.json']
+                    self.assertIn('sqlite', json.loads(checkpoint.read_bytes())['done'])
+                installed.add(name)
+            elif args[1] == 'outdated':
+                text = '{"formulae": [], "casks": []}'
+            elif '--versions' in args:
+                text = f'{args[-1]} 1.0'
+            elif '--formula' in args:
+                text = '\n'.join(installed)
+            return subprocess.CompletedProcess(args, 0, text, '')
+
+        self.process.side_effect = brew
+        self.assertEqual(cli.apply_document(p.read_document('python-and-data')), 0)
+        self.assertEqual(commands, ['python@3.13', 'r', 'git', 'jq'])
+        self.assertEqual(set(json.loads((directory / 'last.json').read_bytes())['installed']),
+                         {'python', 'r', 'git', 'jq'})
+        self.assertEqual(self.undo('sqlite'), 1)
+
+    def test_install_rechecks_initial_receipt_after_confirmation(self):
+        def change_before_run(prompt):
+            self.installed['tree'] = '2'
+            return 'yes'
+
+        self.prompt.side_effect = change_before_run
+        with self.assertRaises(p.InventoryError):
+            cli.apply_document({'packages': ['tree']})
+        self.assertFalse(self.actions)
+
+    def test_held_apt_package_is_skipped(self):
+        with patch.object(p, 'query', side_effect=[
+                'git\thi \n', 'git:\n  Installed: 1\n  Candidate: 2\n', '']):
+            row, = p.plan({'packages': ['git']})['steps']
+        self.assertEqual(row['action'], 'skip')
+        self.assertIn('Held', row['reason'])
+
+    def test_held_undo_refused(self):
+        cli.apply_document({'packages': ['tree']})
+        self.prompt.reset_mock()
+        with patch.object(cli.receipts, 'inventory', return_value=({'tree'}, {'tree'}, set())):
+            self.assertEqual(self.undo('tree'), 1)
+        self.prompt.assert_not_called()
+        self.assertIn('tree', self.installed)
+
+    def test_resume_rejects_new_hold(self):
+        source = {'packages': ['git']}
+        self.failure = 'git'
+        self.assertRaises(p.InventoryError, cli.apply_document, source)
+        with patch.object(p, 'inventory', return_value=({'git'}, {'git'}, set())):
+            self.assertRaises(ValueError, cli.apply_document, source, True)
+
+    def test_resume_rejects_superseded_run(self):
+        source = {'packages': ['tree']}
+        self.failure = 'tree'
+        self.assertRaises(p.InventoryError, cli.apply_document, source)
+        self.failure = None
+        cli.apply_document({'packages': ['bat']})
+        self.assertRaisesRegex(ValueError, 'superseded', cli.apply_document, source, True)
+        self.assertNotIn('tree', self.installed)
+
+    def test_wrong_apt_version_stops_apply(self):
+        with patch.object(cli, 'query', return_value='1'):
+            self.assertRaisesRegex(p.InventoryError, 'version', cli.apply_document,
+                                   {'packages': ['tree', 'bat']})
+        self.assertNotIn('bat', self.installed)
+
+    def test_second_apply_is_locked_out(self):
+        with cli.exclusive(self.home / '.koalas-forge' / 'apply'):
+            self.assertRaisesRegex(ValueError, 'Another apply', cli.apply_document, self.source)
+        self.process.assert_not_called()
+
+    def test_pinned_formula_does_not_block_other_apps(self):
+        self.system.return_value = 'Darwin'
+
+        def query(*args, **kwargs):
+            if '--pinned' in args:
+                return 'git\n'
+            if 'outdated' in args:
+                return '{"formulae":[{"name":"git","pinned":true}],"casks":[]}'
+            return 'git\n' if '--formula' in args else ''
+
+        with patch.object(p, 'query', query):
+            git, jq = p.plan({'packages': ['git', 'jq']})['steps']
+            self.assertEqual((git['action'], jq['action']), ('skip', 'install'))
+            self.assertIn('git', p.inventory('brew', updates=False)[1])
+
+    def check_windows_install(self, listed, version):
+        self.system.return_value = 'Windows'
+        installed = False
+        header = 'Name  Id  Version\n------------------\n'
+        exact = []
+
+        def winget(args, **kwargs):
+            nonlocal installed
+            text, code = '', 0
+            if args[1] == 'install':
+                installed = True
+            elif '--exact' in args:
+                exact.append(args[args.index('--id') + 1])
+                if installed:
+                    text = header + f'Git client  Git.Git  {version}\n'
+                else:
+                    code = 0x8A150014
+            elif installed and '--upgrade-available' not in args:
+                text = header + f'Git client  {listed}  {version}\n'
+            else:
+                code = 0x8A150014
+            return subprocess.CompletedProcess(args, code, text, '')
+
+        self.process.side_effect = winget
+        self.assertEqual(cli.apply_document({'packages': ['git']}), 0)
+        receipt = json.loads((self.home / '.koalas-forge/apply/last.json').read_bytes())
+        self.assertIn('git', receipt['installed'])
+        self.assertIn('Git.Git', exact)
+        cmd = cli.receipts.removal('git', receipt)
+        self.assertIn('Git.Git', cmd)
+        if version == 'Unknown':
+            self.assertNotIn('--version', cmd)
+
+    def test_truncated_winget_id(self):
+        self.check_windows_install('Git.G…', '1.2')
+
+    def test_unknown_winget_version(self):
+        self.check_windows_install('Git.Git', 'Unknown')

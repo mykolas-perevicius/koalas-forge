@@ -13,8 +13,8 @@ To repeat the check, download the four linked files into one folder using their 
 ## How decisions are made
 
 - Linux uses dpkg status and APT's local candidate versions. Held packages stay put. Version ordering uses dpkg. APT commands specify the candidate version and forbid removals. Non-root users need sudo. Refresh stale indexes separately. Ubuntu and other repositories can differ from Debian, particularly for Firefox ESR.
-- macOS uses Homebrew's installed formula and cask lists and its outdated report. Homebrew's normal rules for auto-updating casks apply. A profile checks the mapped package, so an app installed by another method may be missed.
-- Windows uses the WinGet community source and exact package IDs in the installed and upgrade-available listings. Source setup or agreements may require interactive attention outside Koala. Truncated or unrecognized IDs cannot be matched reliably.
+- macOS uses Homebrew's installed formula and cask lists and its outdated report. Pinned formulas are held. Homebrew's normal rules for auto-updating casks apply. A profile checks the mapped package, so an app installed by another method may be missed.
+- Windows uses the WinGet community source and exact package IDs in the installed and upgrade-available listings. Source setup or agreements may require interactive attention outside Koala. Exact ID queries verify installs even if a bulk listing shortens the ID. When WinGet reports Unknown, undo can only compare the exact ID and the Unknown status.
 - Package managers may need network access to inspect metadata. Availability in an index does not guarantee a successful download or compatibility. Profiles do not transfer licenses, project files, language environments or app settings.
 
 ## Review and recovery
@@ -30,9 +30,9 @@ On Debian 13 in a throwaway container, a two-app plan installed tree, stopped at
 
 ## Ownership and removal
 
-A confirmed apply records the portable IDs present before the run and the identity of each newly installed package after verification. The journal lives in the user's private Koala directory. A resumed run keeps that same baseline. If a process dies before verification, undo has no receipt for that package and will leave it alone.
+A confirmed apply records the portable IDs present before the run and the identity of each newly installed package after verification. The journal lives in the user's private Koala directory. A resumed run keeps that same baseline. If an earlier step brings in a later package as a dependency, Koala marks it done without claiming it for undo. If a process dies before verification, undo has no receipt for that package and will leave it alone.
 
-Undo reconstructs removal commands from the catalog. It refuses pre-existing software, changed versions, held Debian packages and ambiguous identities. It checks before prompting and again immediately before each removal. APT uses dpkg to avoid automatically uninstalling dependents. Homebrew auto-removal is disabled. WinGet uses an exact ID and version. Package managers control their own uninstallers. A same-version manual reinstall can be indistinguishable from the original on systems without a stable installation identifier. Keep the receipt private and do not edit it.
+Undo reconstructs removal commands from the catalog. It refuses pre-existing software, changed versions, held Debian packages and ambiguous identities. It checks before prompting and again immediately before each removal. APT uses dpkg to avoid automatically uninstalling dependents. Homebrew auto-removal is disabled. WinGet uses an exact ID and the version when available. Package managers control their own uninstallers. A same-version manual reinstall can be indistinguishable from the original on systems without a stable installation identifier. Keep the receipt private and do not edit it.
 
 ## Validation
 

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from gui.koalas_forge_server import KoalasForgeServer
 from src.core import profiles
+from src.dashboard.server import DashboardServer, DashboardHandler
 
 
 async def download(page, selector):
@@ -111,6 +112,33 @@ async def check(engine, url, source, expected):
         await browser.close()
 
 
+async def check_dashboard(engine):
+    manager = DashboardServer(port=0)
+    browser = await engine.launch()
+    try:
+        with patch.object(DashboardHandler, 'get_installed_packages', return_value={'installed': []}), \
+                patch.object(DashboardHandler, 'change_package', return_value={'success': True, 'output': 'test'}) as change:
+            manager.start(open_browser=False)
+            page = await browser.new_page()
+            response = await page.goto(f'http://127.0.0.1:{manager.port}/')
+            assert response.headers['x-frame-options'] == 'DENY'
+            assert "frame-ancestors 'none'" in response.headers['content-security-policy']
+            await page.locator('#search').fill('git')
+            install = page.locator('#all-packages .btn-install').first
+            page.once('dialog', lambda dialog: dialog.dismiss())
+            await install.click()
+            change.assert_not_called()
+            page.once('dialog', lambda dialog: dialog.accept())
+            async with page.expect_response('**/api/install') as result:
+                await install.click()
+            assert (await result.value).status == 200
+            change.assert_called_once()
+            print(engine.name, 'dashboard confirmation passed')
+    finally:
+        await browser.close()
+        manager.stop()
+
+
 async def main():
     source = {'version': 1, 'packages': ['git', 'hexyl', 'jq']}
     async with TestServer(KoalasForgeServer().app) as server, async_playwright() as pw:
@@ -120,6 +148,7 @@ async def main():
             expected = profiles.plan(source)
             for engine in (pw.chromium, pw.webkit, pw.firefox):
                 await check(engine, str(server.make_url('/')), source, expected)
+                await check_dashboard(engine)
 
 
 if __name__ == '__main__':

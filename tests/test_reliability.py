@@ -159,7 +159,7 @@ def test_web_preview_and_failed_install(monkeypatch, tmp_path):
             for data in [{'apps': ['--help']}, {'apps': ['git'], 'dry_run': 'false'}]:
                 assert (await client.post('/api/install', json=data)).status == 400
             for dry in [True, False]:
-                response = await client.post('/api/install', json={'apps': ['git'], 'dry_run': dry})
+                response = await client.post('/api/install', json={'apps': ['git'], 'dry_run': dry, 'confirmed': True})
                 assert response.status == 200
                 if server.installation_task:
                     await server.installation_task
@@ -206,7 +206,9 @@ def test_notification_arguments_are_data():
 def test_dashboard_propagates_manager_exit():
     from src.dashboard.server import DashboardHandler
     handler = object.__new__(DashboardHandler)
-    with patch('subprocess.run', return_value=subprocess.CompletedProcess([], 1, 'failure', '')) as run:
+    with patch('subprocess.Popen') as run:
+        run.return_value.communicate.return_value = ('failure', '')
+        run.return_value.returncode = 1
         result = handler.change_package('install', 'git')
         assert not result['success'] and result['error'] == 'failure'
         assert run.call_args.args[0][-2:] == ['--', 'git']

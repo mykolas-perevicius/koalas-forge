@@ -7,20 +7,34 @@ Serves web interface and API endpoints
 import asyncio
 import json
 import os
+import signal
 import sys
 from src.core.installer import get_installer
 import subprocess
 import webbrowser
 from pathlib import Path
-from typing import Dict, List, Any
-from http.server import HTTPServer, SimpleHTTPRequestHandler
-import socketserver
+from typing import Dict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
-from datetime import datetime
 
 
-class DashboardHandler(SimpleHTTPRequestHandler):
+ROOT = Path(__file__).resolve().parents[2]
+INSTALL_TIMEOUT = 600
+
+
+class DashboardHTTPServer(ThreadingHTTPServer):
+    def __init__(self, address):
+        self.change_lock = threading.Lock()
+        super().__init__(address, DashboardHandler)
+
+
+class DashboardHandler(BaseHTTPRequestHandler):
     """Custom HTTP handler for dashboard"""
+
+    def end_headers(self):
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('Content-Security-Policy', "frame-ancestors 'none'")
+        super().end_headers()
 
     def do_GET(self):
         """Handle GET requests"""
@@ -61,17 +75,27 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             size = int(self.headers.get('Content-Length', 0))
             if not 0 < size <= 4096:
                 raise ValueError
-            package = json.loads(self.rfile.read(size))['package']
-            if not isinstance(package, str) or not get_installer().get_package(package):
+            data = json.loads(self.rfile.read(size))
+            package = data['package']
+            installer = get_installer()
+            pkg = installer.get_package(package) if isinstance(package, str) else None
+            if not pkg or not installer.supports_package(pkg) or data.get('confirmed') is not True:
                 raise ValueError
         except (KeyError, TypeError, ValueError):
-            self.send_error(400, "Invalid package")
+            self.send_error(400, "Unsupported package or missing confirmation")
             return
-        self.send_json_response(self.change_package(self.path[5:], package))
+        if not self.server.change_lock.acquire(blocking=False):
+            self.send_json_response({'success': False, 'error': 'A package change is in progress.'}, 409)
+            return
+        try:
+            result = self.change_package(self.path[5:], pkg.package)
+        finally:
+            self.server.change_lock.release()
+        self.send_json_response(result)
 
-    def send_json_response(self, data: Dict):
+    def send_json_response(self, data: Dict, status=200):
         """Send JSON response"""
-        self.send_response(200)
+        self.send_response(status)
         self.send_header('Content-Type', 'application/json')
         self.end_headers()
         self.wfile.write(json.dumps(data).encode())
@@ -93,7 +117,7 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         """Get system status"""
         try:
             result = subprocess.run(
-                [sys.executable, './koala', 'status'],
+                [sys.executable, str(ROOT / 'koala'), 'status'],
                 capture_output=True,
                 text=True,
                 timeout=5
@@ -106,26 +130,35 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         except:
             return {'status': 'error', 'version': '1.9.0'}
 
+    def supported(self):
+        installer = get_installer()
+        return [pkg for pkg in installer.list_packages() if installer.supports_package(pkg)]
+
     def get_packages(self) -> Dict:
-        packages = [{'name': pkg.package, 'category': pkg.category}
-                    for pkg in get_installer().list_packages()]
+        packages = [{'name': pkg.package, 'category': pkg.category} for pkg in self.supported()]
         return {'packages': packages, 'total': len(packages)}
 
     def get_installed_packages(self) -> Dict:
-        installer = get_installer()
-
-        async def installed_ids():
-            return [pkg.package for pkg in installer.list_packages()
-                    if await installer.is_installed(pkg.package)]
-
-        installed = asyncio.run(installed_ids())
+        packages = self.supported()
+        installed = []
+        if packages:
+            try:
+                for kind, flag in [('brew', '--formula'), ('cask', '--cask')]:
+                    result = subprocess.run(['brew', 'list', flag, '-1'], check=True,
+                                            capture_output=True, text=True, timeout=15,
+                                            stdin=subprocess.DEVNULL)
+                    names = set(result.stdout.splitlines())
+                    installed.extend(pkg.package for pkg in packages if pkg.install_type == kind
+                                     and pkg.package.rsplit('/', 1)[-1] in names)
+            except (OSError, subprocess.SubprocessError):
+                return {'installed': [], 'count': 0, 'error': 'Cannot read the Homebrew inventory.'}
         return {'installed': installed, 'count': len(installed)}
 
     def get_install_history(self) -> Dict:
         """Get installation history"""
         try:
             result = subprocess.run(
-                [sys.executable, './koala', 'history', '--limit', '20'],
+                [sys.executable, str(ROOT / 'koala'), 'history', '--limit', '20'],
                 capture_output=True,
                 text=True,
                 timeout=5
@@ -142,23 +175,33 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         return {
             'total_packages': packages.get('total', 0),
             'installed_count': installed.get('count', 0),
-            'categories': len(get_installer().get_categories()),
+            'categories': len({item['category'] for item in packages['packages']}),
             'version': '1.9.0'
         }
 
     def change_package(self, action, package):
         try:
-            result = subprocess.run(
-                [sys.executable, './koala', action, '-y', '--', package],
-                capture_output=True, text=True, timeout=600
+            child = subprocess.Popen(
+                [sys.executable, str(ROOT / 'koala'), action, '-y', '--', package],
+                cwd=ROOT, stdin=subprocess.DEVNULL, start_new_session=True,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors='replace'
             )
-            return {
-                'success': result.returncode == 0 and 'DRY RUN MODE' not in result.stdout,
-                'output': result.stdout,
-                'error': result.stderr or result.stdout
-            }
-        except (OSError, subprocess.TimeoutExpired) as exc:
+        except OSError as exc:
             return {'success': False, 'error': str(exc)}
+        try:
+            stdout, stderr = child.communicate(timeout=INSTALL_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            # Dashboard mutations are limited to macOS and Linux. The CLI's
+            # package manager and any helpers inherit this private group.
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.communicate()
+            return {'success': False, 'error': 'Timed out. Stopped the package process group. '
+                                               'Check installed packages before retrying.'}
+        success = child.returncode == 0 and 'DRY RUN MODE' not in stdout
+        return {'success': success, 'output': stdout, 'error': '' if success else stderr or stdout}
 
 
 class DashboardServer:
@@ -169,12 +212,10 @@ class DashboardServer:
         self.server = None
         self.thread = None
 
-    def start(self):
+    def start(self, open_browser=True):
         """Start the dashboard server"""
-        os.chdir(Path(__file__).parent.parent.parent)  # Change to project root
-
-        Handler = DashboardHandler
-        self.server = socketserver.TCPServer(("127.0.0.1", self.port), Handler)
+        self.server = DashboardHTTPServer(("127.0.0.1", self.port))
+        self.port = self.server.server_port
 
         # Start server in a thread
         self.thread = threading.Thread(target=self.server.serve_forever)
@@ -184,7 +225,8 @@ class DashboardServer:
         print(f"🌐 Dashboard server running at http://localhost:{self.port}")
 
         # Open in browser
-        webbrowser.open(f'http://localhost:{self.port}')
+        if open_browser:
+            webbrowser.open(f'http://localhost:{self.port}')
 
         return self.server
 
@@ -233,7 +275,7 @@ async def launch_dashboard(open_browser: bool = True, open_electron: bool = Fals
     server = DashboardServer(port=8080)
 
     # Start web server
-    server.start()
+    server.start(open_browser=open_browser)
 
     # Launch Electron if requested
     if open_electron:
@@ -247,7 +289,7 @@ async def launch_dashboard(open_browser: bool = True, open_electron: bool = Fals
         # Keep running
         while True:
             await asyncio.sleep(1)
-    except KeyboardInterrupt:
+    finally:
         print("\n👋 Stopping dashboard...")
         server.stop()
 

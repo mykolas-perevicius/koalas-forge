@@ -81,7 +81,7 @@ The older `install`, `list` and `export` commands use [apps.yaml](apps.yaml), a 
 
 | System | Package operations |
 | --- | --- |
-| Linux | Install Homebrew formulas marked for Linux. Native apt, dnf and snap packages are outside this catalog. |
+| Linux | Install, update and uninstall Homebrew formulas marked for Linux. Native apt, dnf and snap packages are outside this catalog. |
 | macOS | Homebrew formulas and casks. Update and uninstall individual packages. |
 | Windows | Use the portable profile commands with WinGet. |
 
@@ -114,16 +114,16 @@ printf 'git\njq\n' > packages.txt
 ./koala compare packages.txt
 ```
 
-Export covers detected catalog packages only. Import accepts CLI exports in JSON, YAML or text. Batch and compare read one package per line. Omitting `--dry-run` from batch, import or preset starts an install. On macOS, `./koala update jq` and `./koala uninstall jq` also change the system.
+Export covers detected catalog packages only. Import accepts CLI exports in JSON, YAML or text. Batch and compare read one package per line. Omitting `--dry-run` from batch, import or preset starts an install. On macOS and Linux with Homebrew, `./koala update jq` and `./koala uninstall jq` also change the system.
 
 CLI state lives under `~/.koalas-forge`. Use `./koala privacy disable` to stop new install history and system-state tracking. Snapshots are separate package inventories and can include unrelated software. Inspect them with `./koala rollback list` and preview pruning with `./koala cleanup --dry-run`. Keep inventories, logs and exports private.
 
 ## Local web interfaces
 
 - For a preview of the current computer, run `./launch.sh` and open [localhost:8080](http://localhost:8080). The page loads a plan snapshot for the local catalog. Choose the matching OS and select **Preview local plan**, or paste a capture. Matching stays in the browser. Refresh to check again. Static files do not probe your computer.
-- Stop that server with Ctrl+C before running `./koala dashboard` on port 8080. This separate experimental page lists the catalog. Its install and uninstall buttons invoke real CLI operations. Quick command examples must be run in a terminal.
+- Stop that server with Ctrl+C before running `./koala dashboard` on port 8080. This separate experimental page lists supported apps and asks before changes. Its install and uninstall buttons invoke real CLI operations. Quick command examples must be run in a terminal.
 
-Keep both servers local. The preview server also exposes package-changing API routes. Close it when finished.
+The older launch_gui.sh and start_sync.sh commands now forward to launch.sh. Keep both servers local. The preview server also exposes package-changing API routes. Close it when finished.
 
 ## Limits
 

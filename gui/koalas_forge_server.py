@@ -49,6 +49,7 @@ class KoalasForgeServer:
             return await handler(request)
 
         self.app = web.Application(middlewares=[local_only])
+        self.app.on_response_prepare.append(self.frame_headers)
         # CRITICAL FIX: Use WeakSet for WebSocket clients to prevent memory leaks
         self.websocket_clients = weakref.WeakSet()
         self.installation_task = None
@@ -87,6 +88,11 @@ class KoalasForgeServer:
         except Exception as e:
             logger.error(f"Error loading apps database: {e}")
             return {'apps': {}}
+
+    @staticmethod
+    async def frame_headers(request, response):
+        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers.setdefault('Content-Security-Policy', "frame-ancestors 'none'")
 
     def setup_routes(self):
         """Setup HTTP routes"""
@@ -207,6 +213,8 @@ class KoalasForgeServer:
                     or not all(isinstance(app, str) and self.find_app_by_id(app) for app in app_ids)):
                 return web.json_response({'error': 'Invalid app selection'}, status=400)
 
+            if not dry_run and data.get('confirmed') is not True:
+                return web.json_response({'error': 'Confirm the installation first'}, status=400)
             if self.installation_task:
                 return web.json_response(
                     {'error': 'Installation already in progress'},

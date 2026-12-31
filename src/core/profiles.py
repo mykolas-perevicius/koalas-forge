@@ -65,6 +65,20 @@ def query(*argv, empty_code=None):
     return result.stdout
 
 
+def winget_version(name):
+    """Verify one catalog ID independently of the width of the bulk listing."""
+    text = query('winget', 'list', '--exact', '--id', name, '--source', 'winget',
+                 '--disable-interactivity', empty_code=0x8A150014)
+    if text is None:
+        return None
+    # Unknown is a valid WinGet version field. Never pass it as --version.
+    matches = re.findall(r'[ \t]+' + re.escape(name) + r'[ \t]+(Unknown|[0-9][\w.+~-]*)(?=\s|$)',
+                         text, flags=re.IGNORECASE)
+    if len(matches) != 1:
+        raise InventoryError(f'Cannot verify a unique WinGet entry for {name}')
+    return matches[0] if matches[0].lower() != 'unknown' else 'Unknown'
+
+
 def winget_ids(upgrades=False):
     args = ['winget', 'list', '--source', 'winget', '--disable-interactivity']
     if upgrades:
@@ -78,8 +92,19 @@ def winget_ids(upgrades=False):
         raise InventoryError('Unrecognized winget list output')
     # Ignore localized headings, progress banners and display names. Require
     # an exact ID between the display name and version, never a substring.
-    return {item['winget'] for item in CATALOG.values()
+    found = {item['winget'] for item in CATALOG.values()
             if re.search(r'(?m)^.+?[ \t]+' + re.escape(item['winget']) + r'[ \t]+\S+', table[1])}
+
+    # Resolve shortened display IDs through an exact query before reporting
+    # them as absent. Only trusted catalog IDs become command arguments.
+    if '…' in table[1] or '...' in table[1]:
+        for mapping in CATALOG.values():
+            name = mapping['winget']
+            if name not in found and any(name.casefold().startswith(prefix.casefold())
+                    for prefix in re.findall(r'[ \t]([\w.-]+?)(?:…|\.\.\.)[ \t]', table[1])):
+                if winget_version(name) is not None:
+                    found.add(name)
+    return found
 
 
 def inventory(manager, *, updates=True):
@@ -96,14 +121,16 @@ def inventory(manager, *, updates=True):
             flag = '--formula' if kind == 'brew' else '--cask'
             names = set(query('brew', 'list', flag, '-1').splitlines())
             installed.update(item[kind] for item in CATALOG.values() if item.get(kind) in names)
+        held = set(query('brew', 'list', '--pinned').splitlines())
         outdated = set()
         if updates:
             try:
                 data = json.loads(query('brew', 'outdated', '--json=v2'))
+                held.update(pkg['name'] for pkg in data['formulae'] if pkg.get('pinned'))
                 outdated = {pkg['name'] for key in ('formulae', 'casks') for pkg in data[key]}
             except (ValueError, TypeError, KeyError):
                 raise InventoryError('Unrecognized Homebrew outdated output') from None
-        return installed, set(), outdated
+        return installed, held, outdated
     if manager == 'winget':
         installed = winget_ids()
         outdated = winget_ids(True) if updates and installed else set()

@@ -122,6 +122,14 @@ class PackageInstaller:
         categories = set(pkg.category for pkg in self.packages_db.values())
         return sorted(categories)
 
+    def supports_package(self, pkg: Package) -> bool:
+        """Use the same platform and identifier checks as the install command."""
+        try:
+            self._build_install_command(pkg)
+        except ValueError:
+            return False
+        return True
+
     async def is_installed(self, package_name: str) -> bool:
         """Check if a package is already installed"""
         pkg = self.get_package(package_name)
@@ -314,8 +322,8 @@ class PackageInstaller:
             self._build_install_command(pkg)
         except ValueError as exc:
             return {'success': False, 'error': str(exc)}
-        if self.platform_info['os'] != 'Darwin':
-            return {'success': False, 'error': 'This operation requires macOS'}
+        if pkg.install_type not in ('brew', 'cask'):
+            return {'success': False, 'error': 'This operation requires Homebrew'}
 
         # Emit uninstall started event
         await self.event_bus.emit(Event(
@@ -365,8 +373,8 @@ class PackageInstaller:
             self._build_install_command(pkg)
         except ValueError as exc:
             return {'success': False, 'error': str(exc)}
-        if self.platform_info['os'] != 'Darwin':
-            return {'success': False, 'error': 'This operation requires macOS'}
+        if pkg.install_type not in ('brew', 'cask'):
+            return {'success': False, 'error': 'This operation requires Homebrew'}
 
         # Emit update started event
         await self.event_bus.emit(Event(
