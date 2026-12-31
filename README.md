@@ -19,7 +19,7 @@ Use a script saved for just Git and jq for that example. Run it without `--json`
 
 ## Try a profile
 
-From the repository root, choose a [starter profile](profiles/) or use a capture from another machine.
+Run the examples from the repository root. Choose a [starter profile](profiles/) or use a capture from another machine.
 
 | Profile | Includes |
 | --- | --- |
@@ -43,9 +43,11 @@ Only the last command can install anything. Review the displayed commands and ty
 
 ## Preview a Brewfile
 
+Supply your own file named `Brewfile` in the repository root.
+
 ```sh
 ./koala import Brewfile
-./koala brewfile path/to/Brewfile --json > plan.json
+./koala brewfile Brewfile --json > plan.json
 ```
 
 Both commands only plan. They match literal `brew "git"` and `cask "firefox"` entries against the portable catalog, then query the destination's package manager. They never evaluate Ruby or invoke Homebrew Bundle. Koala reports unmapped packages, taps, options and unsupported statements by line number on stderr. The parser reads one declaration per line and cannot interpret Ruby conditions. Check the list before applying.
@@ -65,6 +67,8 @@ A minimal custom profile is `{"version":1,"packages":["git","jq"]}`. Profiles ex
 
 ## Compare computers and undo a run
 
+Use two existing captures named `laptop.json` and `desktop.json` for the diff example. Undo requires an earlier confirmed apply.
+
 ```sh
 ./koala doctor web-developer
 ./koala diff laptop.json desktop.json --target linux -o missing.json
@@ -72,12 +76,11 @@ A minimal custom profile is `{"version":1,"packages":["git","jq"]}`. Profiles ex
 ./koala undo
 ```
 
-- **Doctor** checks the named profile, or all portable apps by default. It explains missing and outdated apps and shows when an earlier executable in PATH hides another copy. Suggested commands are for review only. The old `doctor --fix` option is gone.
+- **Doctor** checks the named profile, or all portable apps by default. It explains missing and outdated apps and shows when an earlier executable in PATH hides another copy. Suggested commands are for review only.
 - **Diff** starts from the first capture and adds only IDs missing from it that have a match on the target. Extras stay installed. Use `--target linux`, `macos` or `windows` for the first computer. The default is the current OS. For a different OS, availability is based on the mapping table. Run plan on the destination for a live check. Unmatched IDs go to stderr. Omit `-o` to print the JSON.
 - **Undo** shows removal commands and asks before running them. Only verified new installs from the last confirmed apply qualify. A no-change replay leaves that record intact. Use `./koala undo hexyl` for a subset. Earlier apps, upgrades and dependencies are excluded. Undo is separate from classic installs and snapshots.
 
 ## Browser and classic CLI setup
-
 
 Use Python 3.12 with virtual environment support. From the repository root, run
 
@@ -125,7 +128,7 @@ printf 'git\njq\n' > packages.txt
 ./koala compare packages.txt
 ```
 
-Export covers detected catalog packages only. Import accepts CLI exports in JSON, YAML or text. Batch and compare read one package per line. Omitting `--dry-run` from batch, classic export import or preset starts an install. On macOS and Linux with Homebrew, `./koala update jq` and `./koala uninstall jq` also change the system.
+Export creates `setup.json` in the example only if it detects installed catalog packages. Import accepts CLI exports in JSON, YAML or text. Batch and compare read one package per line. Omitting `--dry-run` from batch, classic export import or preset starts an install. On macOS and Linux with Homebrew, `./koala update jq` and `./koala uninstall jq` also change the system.
 
 CLI state lives under `~/.koalas-forge`. Use `./koala privacy disable` to stop new install history and system-state tracking. Snapshots are separate package inventories and can include unrelated software. Inspect them with `./koala rollback list` and preview pruning with `./koala cleanup --dry-run`. Keep inventories, logs and exports private.
 
@@ -134,7 +137,7 @@ CLI state lives under `~/.koalas-forge`. Use `./koala privacy disable` to stop n
 - For a preview of the current computer, run `./launch.sh` and open [localhost:8080](http://localhost:8080). The page loads a plan snapshot for the local catalog. Choose the matching OS and select **Preview local plan**, or paste a capture. Matching stays in the browser. Refresh to check again. Static files do not probe your computer.
 - Stop that server with Ctrl+C before running `./koala dashboard` on port 8080. This separate experimental page lists supported apps and asks before changes. Its install and uninstall buttons invoke real CLI operations. Quick command examples must be run in a terminal.
 
-The older launch_gui.sh and start_sync.sh commands now forward to launch.sh. Keep both servers local. The preview server also exposes package-changing API routes. Close it when finished.
+The compatibility commands `./launch_gui.sh` and `./start_sync.sh` both forward to `./launch.sh`. See the [picker and terminal guide](SYNC_GUIDE.md). Keep both servers local. The preview server also exposes package-changing API routes. Close it when finished.
 
 ## Limits
 
@@ -147,4 +150,4 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q tests
 ```
 
-Use Node.js 20+ for the JavaScript parity tests. With Node and the Python dependencies present the suite works offline on Linux. It uses temporary home directories, fake package managers and local HTTP requests. It installs no apps and needs no sudo. GitHub Actions runs this suite on Ubuntu. The separate hosted profile jobs on Ubuntu, macOS and Windows install small tools for real, check replay, failure, resume and undo, then exchange allowlisted captures for read-only comparisons. Run the portable suite with `python -S -m unittest discover -s tests -p test_profiles.py`. Separate upgrade jobs install older hexyl releases on Ubuntu, Apple Silicon macOS and Windows, verify the new executable and check for a no-change plan. For local diagnostics, `./koala self-test --quick` runs a smaller set of built-in checks.
+Use Node.js 20+ for the JavaScript parity tests. With Node and the Python dependencies present the suite works offline on Linux. It uses temporary home directories, fake package managers and local HTTP requests. It installs no apps and needs no sudo. GitHub Actions runs this suite on Ubuntu. The separate hosted profile jobs on Ubuntu, macOS and Windows install small tools for real, check replay, failure, resume and undo, then exchange allowlisted captures for read-only comparisons. Run the portable suite with `python3 -S -m unittest discover -s tests -p test_profiles.py`. Separate upgrade jobs install older hexyl releases on Ubuntu, Apple Silicon macOS and Windows, verify the new executable and check for a no-change plan. For local diagnostics, `./koala self-test --quick` runs a smaller set of built-in checks.

@@ -8,7 +8,7 @@ The [catalog](../profiles/catalog.json) maps each portable ID to a package on ea
 | Homebrew | [Formulae](https://formulae.brew.sh/api/formula.json) and [casks](https://formulae.brew.sh/api/cask.json) | Exact formula name or cask token, excluding disabled entries |
 | WinGet | [Microsoft community source](https://cdn.winget.microsoft.com/cache/source.msix) | Exact ID in the bundled Public/index.db |
 
-To repeat the check, download the four linked files into one folder using their original filenames. Run `python scripts/check_profile_catalog.py DIRECTORY` with Python 3.12 built with SQLite deserialization and LZMA. This optional check is separate from offline tests.
+Download the four linked files into one folder using their original filenames. Run the examples from the repository root, replacing `DIRECTORY` with that folder. Run `python scripts/check_profile_catalog.py DIRECTORY` with Python 3.12 built with SQLite deserialization and LZMA. This optional check is separate from offline tests.
 
 ## How decisions are made
 

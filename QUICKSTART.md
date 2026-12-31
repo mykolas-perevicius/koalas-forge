@@ -1,16 +1,21 @@
 # 🚀 Koala's Forge - Quick Start
 
-Get up and running with Koala's Forge in 5 minutes!
+Use Python 3.12. These examples assume a Unix shell. On Windows, use `py koala` for the portable commands.
 
 ## Installation
 
 ```bash
 # Clone the repository
-git clone https://github.com/mykolas-perevicius/koalas-forge.git
+git clone --branch codex/reliable-cli https://github.com/mykolas-perevicius/koalas-forge.git
 cd koalas-forge
 
-# Make the CLI executable (one-time setup)
-chmod +x koala
+# Preview without installing apps
+./koala plan web-developer
+
+# Prepare the classic CLI and local web server
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
 ## 🎯 Most Common Commands
@@ -21,12 +26,11 @@ chmod +x koala
 ./koala search python                 # Search for packages
 ./koala list --category ai_local      # Browse category
 
-# Install packages
-./koala install git docker python     # Install tools
-./koala install git --dry-run         # Test without installing
+# Preview Homebrew formulas on Linux or macOS
+./koala install git node python@3.11 --dry-run
 
-# Safety & rollback
-./koala rollback create "My snapshot" # Create backup point
+# Inventory snapshots
+./koala rollback create "My snapshot" # Record an inventory
 ./koala rollback list                 # List all snapshots
 
 # System info
@@ -38,7 +42,7 @@ chmod +x koala
 
 - **Complete CLI Guide:** [CLI_GUIDE.md](CLI_GUIDE.md)
 - **Main README:** [README.md](README.md)
-- **Interactive Demo:** Run `./demo_cli.sh`
+- **Web picker:** See [startup and troubleshooting](GUI_AND_ERROR_HANDLING.md)
 
 ---
 

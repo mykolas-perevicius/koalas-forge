@@ -15,12 +15,10 @@ The easiest way to contribute! To add a new app:
 ```yaml
 - name: "Your App Name"
   package: "package-name"  # Homebrew formula/cask name
-  platforms: [mac, linux, windows]
+  platforms: [mac, linux]  # use [mac] for casks
   install_type: "brew"  # or "cask"
   notes: "Brief description"
   priority: medium  # optional: low, medium, high
-  post_install: |  # optional
-    # Commands to run after installation
 ```
 
 4. Test your addition
@@ -28,15 +26,13 @@ The easiest way to contribute! To add a new app:
 
 ### 2. Create New Preset Packs
 
-Add new preset combinations in `koalas_forge.html`:
+For the picker, update `kits` and the matching artwork in [gui/koalas_forge.html](gui/koalas_forge.html). Use IDs from [profiles/catalog.json](profiles/catalog.json). An example kit entry is
 
 ```javascript
-const presets = {
-    'your-preset-id': ['app1', 'app2', 'app3'],
-};
+tools: ['Tools', ['git', 'jq']]
 ```
 
-Then add the UI card in the preset grid section.
+Portable CLI starter profiles live in [profiles/](profiles/). Register their names in `READY` in [src/core/profiles.py](src/core/profiles.py).
 
 ### 3. Improve the UI
 
@@ -64,11 +60,13 @@ Found a bug? Please:
 
 ```bash
 # Clone the repository
-git clone https://github.com/mykolas-perevicius/koalas-forge.git
+git clone --branch codex/reliable-cli https://github.com/mykolas-perevicius/koalas-forge.git
 cd koalas-forge
 
 # Install dependencies
-pip3 install aiohttp websockets pyyaml
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
 
 # Run in development mode
 ./launch.sh
@@ -87,7 +85,7 @@ Before submitting:
 
 1. Test your changes on your platform
 2. Ensure the web interface loads correctly
-3. Test installation/uninstallation if applicable
+3. Follow the [test guide](TEST_COMMANDS.md). Use the hosted jobs for live package operations.
 4. Check for console errors
 
 ## Pull Request Process
@@ -109,8 +107,8 @@ Before submitting:
 
 To support a new package manager:
 
-1. Update `koalas_forge_server.py` - add detection logic
-2. Update `install_single_app()` method
+1. Update detection and command planning in [src/core/profiles.py](src/core/profiles.py).
+2. Update verification in [src/core/profile_cli.py](src/core/profile_cli.py) and removal checks in [src/core/receipts.py](src/core/receipts.py).
 3. Test thoroughly on target platform
 4. Document in README.md
 
@@ -118,8 +116,8 @@ To support a new package manager:
 
 Not sure where to start? Here are some ideas:
 
-- [ ] Add Windows package manager support (winget, chocolatey)
-- [ ] Add Linux package managers (apt, dnf, pacman)
+- [ ] Add another Windows package manager alongside WinGet
+- [ ] Add Linux package managers alongside APT
 - [ ] Implement app version checking and selective updates
 - [ ] Add app dependency visualization
 - [ ] Create mobile-responsive improvements
