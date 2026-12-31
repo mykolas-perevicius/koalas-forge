@@ -1,373 +1,54 @@
-# 🎨 GUI & Error Handling Documentation
+# Web interfaces and troubleshooting
 
-## 📊 Overview
+## Choose an interface
 
-The Speedy App Installer now features a comprehensive GUI system and advanced error handling capabilities, making it more user-friendly and robust.
+| Goal | How to start |
+| --- | --- |
+| Choose apps and share a setup offline | Open the downloaded [HTML picker](gui/koalas_forge.html) directly in a browser. |
+| Preview a plan for this computer | Run `./launch.sh` and open [localhost:8080](http://localhost:8080). |
+| Manage the classic Homebrew catalog | Run `./koala dashboard`. Confirming an install or uninstall changes the computer. |
 
-## 🖥️ GUI Features
+For the local servers, follow the [Python setup instructions](README.md#browser-and-classic-cli-setup) and run commands from the repository root. Keep the servers local. They both default to HTTP port 8080. Stop one with Ctrl+C before starting the other.
 
-### 1. Web Interface (Recommended)
+## Start the picker
 
-A modern, responsive web-based interface that runs in any browser.
-
-#### Features:
-- **Real-time Progress Tracking** - Live updates via WebSocket
-- **Interactive Package Selection** - Choose individual apps to install
-- **System Hardware Detection** - Automatic system analysis
-- **Installation Statistics** - Track success/failure rates
-- **Dark Theme** - Easy on the eyes during long installations
-- **Responsive Design** - Works on desktop, tablet, and mobile
-
-#### Launch:
-```bash
-./launch_gui.sh web
-# Or simply:
-./launch_gui.sh
+```sh
+./launch.sh --help
+./launch.sh --port 3000 --ws-port 8766
 ```
 
-Then open your browser to: `http://localhost:8080`
+With these options, open [localhost:3000](http://localhost:3000). Default ports are 8080 for HTTP and 8765 for WebSocket. The compatibility launchers `./launch_gui.sh` and `./start_sync.sh` forward the same options. They take no mode argument.
 
-#### Architecture:
-- **Frontend**: HTML5 + CSS3 + Vanilla JavaScript
-- **Backend**: Python asyncio + aiohttp + WebSockets
-- **Communication**: Real-time bidirectional WebSocket
+[launch.sh](launch.sh) starts [gui/koalas_forge_server.py](gui/koalas_forge_server.py). The server supplies a package inventory at page load. Choose the matching system to see **Preview local plan**. The picker does not run the installation. See [using a plan in the terminal](SYNC_GUIDE.md).
 
-### 2. Desktop GUI (Tkinter)
+## Troubleshooting
 
-A native desktop application for systems with display capabilities.
+- **Address already in use.** Choose a different pair of ports as shown above. Leave unrelated processes running.
+- **Missing Python module.** Activate the environment where you installed [requirements.txt](requirements.txt). Check the terminal that started the server for the error.
+- **Outdated preview.** Reload the page after changing packages. The offline file has no local inventory.
+- **Dashboard shows no apps.** The dashboard filters the classic catalog by OS. Windows users can use [portable profiles](docs/profiles.md) with WinGet.
+- **Dashboard timeout.** The server stops the package process group. Check `./koala list --installed` before retrying. If the package requires interaction, review the command and use the terminal as your regular user.
 
-#### Features:
-- **Native Look & Feel** - Integrates with your desktop environment
-- **Direct System Access** - No browser required
-- **Multi-panel Layout** - Organized interface sections
-- **Tooltips & Help** - Built-in assistance
-- **Progress Visualization** - Clear installation status
+## Diagnosing a failed command
 
-#### Launch:
-```bash
-./launch_gui.sh tkinter
-# Or:
-./launch_gui.sh desktop
+```sh
+./koala doctor
+./koala history
+./koala rollback list
+./koala cleanup --dry-run
 ```
 
-#### Requirements:
-- Python 3 with tkinter support
-- Display environment (X11, Wayland, or macOS/Windows native)
+Doctor prints suggestions without changing the system. Classic history and snapshots are local records. Snapshots cannot restore software. For a failed profile apply, use the [resume instructions](SYNC_GUIDE.md#resume-an-interrupted-apply).
 
-## 🛡️ Enhanced Error Handling
+## Legacy Bash helpers
 
-### Error Handler Features
+[scripts/error_handler.sh](scripts/error_handler.sh) belongs to the older shell tooling. Its `safe_execute` helper takes a description followed by an executable and separate arguments. A simple example from the repository root is
 
-The new error handling system (`scripts/error_handler.sh`) provides:
-
-#### 1. **Automatic Error Categorization**
 ```bash
-# Errors are automatically categorized:
-- Package Manager Errors
-- Network Connection Errors
-- Permission Denied Errors
-- Filesystem Errors
-- Command Not Found
-- Timeout Errors
-```
-
-#### 2. **Smart Recovery Mechanisms**
-```bash
-# Automatic recovery attempts:
-- Retry with exponential backoff for network errors
-- Auto-elevation with sudo for permission errors
-- Package manager repair for installation failures
-- Disk space cleanup when storage is low
-```
-
-#### 3. **Comprehensive Rollback System**
-```bash
-# Tracks all changes:
-- Installed packages
-- Modified files (with backups)
-- Created directories
-
-# One-command rollback:
-- Uninstalls packages in reverse order
-- Restores original files from backups
-- Removes created directories
-```
-
-#### 4. **Detailed Error Reporting**
-```bash
-# Generates markdown reports with:
-- Error details and stack traces
-- System information
-- Environment variables
-- Disk and memory status
-- Recommendations for fixes
-```
-
-### Using Error Handler in Scripts
-
-#### Basic Usage:
-```bash
-#!/usr/bin/env bash
-
-# Source the error handler
 source scripts/error_handler.sh
-
-# Initialize error handling
-initialize_error_handler
-
-# Use safe execution
-safe_execute "brew install package" "Installing package"
-
-# Track installations for rollback
-track_package "package_name"
-
-# Track file modifications
-track_file "/path/to/config"
-
-# Track created directories
-track_directory "/new/directory"
+safe_execute "Check Python" python3 --version
 ```
 
-#### Logging Functions:
-```bash
-log_info "Information message"
-log_success "Success message"
-log_warning "Warning message"
-log_error "Error message"
-```
+Sourcing the file enables strict shell options and creates a log directory. Run the example in a disposable Bash session. The helper writes to `logs/error_*.log`. Review logs for private information before sharing.
 
-#### User Interaction:
-```bash
-if prompt_user "Continue with installation?"; then
-    echo "Continuing..."
-else
-    echo "Aborted by user"
-fi
-```
-
-## 🎯 Installation Modes
-
-Both GUIs support all installation modes:
-
-### 1. **Full Installation**
-- 100+ applications
-- Complete development environment
-- All AI/ML tools
-- Estimated time: 45 minutes
-
-### 2. **AI/ML Tools Only**
-- Ollama with 7+ models
-- LM Studio, GPT4All
-- ComfyUI, Text Generation WebUI
-- Estimated time: 20 minutes
-
-### 3. **Development Only**
-- IDEs and editors
-- Programming languages
-- Databases and tools
-- Estimated time: 25 minutes
-
-### 4. **Minimal Setup**
-- Essential tools only
-- Git, Python, Node.js
-- Basic utilities
-- Estimated time: 10 minutes
-
-### 5. **Custom Selection**
-- Choose individual packages
-- Fine-grained control
-- Variable time based on selection
-
-## 📈 Real-time Statistics
-
-The GUI provides live statistics including:
-
-- **Packages Installed** - Success counter
-- **Failed Installations** - Error tracking
-- **Time Elapsed** - Installation duration
-- **Disk Usage** - Space consumed
-- **Network Activity** - Download progress
-
-## 🔧 Configuration
-
-### Web Interface Settings
-
-Edit `gui/gui_server.py` to customize:
-
-```python
-# Server configuration
-host = 'localhost'  # Change to '0.0.0.0' for network access
-port = 8080        # HTTP port
-ws_port = 8765     # WebSocket port
-```
-
-### Desktop GUI Settings
-
-Edit `gui/installer_gui.py` to customize:
-
-```python
-# Window settings
-self.root.geometry("1000x700")  # Window size
-
-# Theme colors
-self.bg_color = "#1e1e1e"
-self.accent_color = "#007ACC"
-```
-
-## 🧪 Testing
-
-### Test GUI Components:
-```bash
-# Test web server
-python3 gui/gui_server.py
-
-# Test desktop GUI
-python3 gui/installer_gui.py
-
-# Test error handler
-bash -c 'source scripts/error_handler.sh; initialize_error_handler; safe_execute "false" "Test error"'
-```
-
-### Run Full Test Suite:
-```bash
-./test_install.sh
-```
-
-## 🚨 Troubleshooting
-
-### Web Interface Issues
-
-#### Port Already in Use:
-```bash
-# Find process using port 8080
-lsof -i :8080
-
-# Kill the process
-kill -9 <PID>
-```
-
-#### WebSocket Connection Failed:
-- Check firewall settings
-- Ensure port 8765 is open
-- Verify Python dependencies installed
-
-### Desktop GUI Issues
-
-#### No Display Error:
-```bash
-# For SSH connections, use X11 forwarding:
-ssh -X user@host
-
-# Or use web interface instead:
-./launch_gui.sh web
-```
-
-#### Tkinter Not Found:
-```bash
-# macOS
-brew install python-tk
-
-# Ubuntu/Debian
-sudo apt install python3-tk
-
-# Fedora
-sudo dnf install python3-tkinter
-```
-
-### Error Handler Issues
-
-#### Rollback Failed:
-- Check error logs in `logs/error_*.log`
-- Verify backup directory exists
-- Ensure sufficient permissions
-
-#### Recovery Not Working:
-- Some errors cannot be auto-recovered
-- Check network connectivity
-- Verify system resources
-
-## 📊 Performance Considerations
-
-### Web Interface
-- **Pros**: Lightweight, accessible anywhere, no display required
-- **Cons**: Requires browser, slight network overhead
-- **Best for**: Remote installations, headless servers
-
-### Desktop GUI
-- **Pros**: Native performance, direct system access
-- **Cons**: Requires display, platform-specific
-- **Best for**: Local installations, desktop systems
-
-## 🔒 Security
-
-### Web Interface Security
-- Runs on localhost by default
-- No authentication (add if exposing to network)
-- WebSocket uses standard HTTP/WS protocols
-
-### Error Handler Security
-- Creates backups before modifications
-- Validates commands before execution
-- Logs all operations for audit
-
-## 📝 Logs and Reports
-
-### GUI Logs
-- Web server logs: Console output
-- Installation logs: `logs/install_*.txt`
-- Error logs: `logs/error_*.log`
-
-### Error Reports
-- Location: `logs/error_report_*.md`
-- Format: Markdown with full details
-- Includes: Stack traces, system info, recommendations
-
-## 🎨 Customization
-
-### Adding New Packages
-
-Edit `apps.yaml` to add new applications:
-
-```yaml
-apps:
-  category_name:
-    - name: "App Name"
-      package: "package-name"
-      platforms: [mac, linux, windows]
-      install_type: "brew"
-      notes: "Description"
-```
-
-### Custom Error Handlers
-
-Add custom recovery logic in `scripts/error_handler.sh`:
-
-```bash
-# In attempt_recovery() function
-custom_app)
-    # Custom recovery logic
-    log_info "Attempting custom recovery..."
-    # Your recovery code here
-    ;;
-```
-
-## 🚀 Best Practices
-
-1. **Always test in dry-run mode first**
-2. **Keep backups before major installations**
-3. **Monitor error logs during installation**
-4. **Use web interface for remote systems**
-5. **Enable verbose logging for troubleshooting**
-
-## 📚 Additional Resources
-
-- [Installation Guide](README.md)
-- [Work Log](WORK_LOG.md)
-- [Next Steps](NEXT_STEPS.md)
-- [Test Documentation](test_install.sh)
-
----
-
-**Created:** November 3, 2025
-**Version:** 2.0
-**Status:** Production Ready with GUI & Advanced Error Handling
+See the [manual checks](MANUAL_TEST_COMMANDS.md) and [automated tests](TEST_COMMANDS.md).

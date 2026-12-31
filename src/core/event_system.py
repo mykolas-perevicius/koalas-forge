@@ -27,6 +27,13 @@ class EventType(Enum):
     INSTALL_RESUMED = "install.resumed"
     INSTALL_CANCELLED = "install.cancelled"
 
+    UPDATE_STARTED = "update.started"
+    UPDATE_COMPLETED = "update.completed"
+    UPDATE_FAILED = "update.failed"
+    UNINSTALL_STARTED = "uninstall.started"
+    UNINSTALL_COMPLETED = "uninstall.completed"
+    UNINSTALL_FAILED = "uninstall.failed"
+
     # Download Events
     DOWNLOAD_STARTED = "download.started"
     DOWNLOAD_PROGRESS = "download.progress"

@@ -308,7 +308,7 @@
 
         <div class="stats-grid">
             <div class="stat-card">
-                <div class="stat-number" id="total-packages">250+</div>
+                <div class="stat-number" id="total-packages">…</div>
                 <div class="stat-label">Total Packages</div>
             </div>
             <div class="stat-card">
@@ -318,10 +318,6 @@
             <div class="stat-card">
                 <div class="stat-number" id="categories">14</div>
                 <div class="stat-label">Categories</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-number" id="commands">32</div>
-                <div class="stat-label">Commands</div>
             </div>
         </div>
 
@@ -333,7 +329,6 @@
                 <div class="tab-navigation">
                     <button class="tab active" onclick="switchTab('all')">All Packages</button>
                     <button class="tab" onclick="switchTab('installed')">Installed</button>
-                    <button class="tab" onclick="switchTab('recommended')">Recommended</button>
                 </div>
 
                 <div class="package-list" id="package-list">
@@ -350,7 +345,7 @@
             </div>
 
             <div class="panel">
-                <h2>🎯 Quick Actions</h2>
+                <h2>CLI command examples</h2>
                 <div class="action-buttons">
                     <button class="action-btn" onclick="runCommand('status')">System Status</button>
                     <button class="action-btn" onclick="runCommand('health')">Health Check</button>
@@ -367,17 +362,6 @@
             </div>
         </div>
 
-        <div class="actions-panel">
-            <h2>🚀 Advanced Tools</h2>
-            <div class="action-buttons">
-                <button class="action-btn" onclick="checkDependencies()">Check Dependencies</button>
-                <button class="action-btn" onclick="createSnapshot()">Create Snapshot</button>
-                <button class="action-btn" onclick="syncCloud()">Sync to Cloud</button>
-                <button class="action-btn" onclick="exportPackages()">Export Setup</button>
-                <button class="action-btn" onclick="verifyPackages()">Verify All</button>
-                <button class="action-btn" onclick="cleanupSnapshots()">Cleanup</button>
-            </div>
-        </div>
     </div>
 
     <div id="toast"></div>
@@ -388,29 +372,8 @@
 
         // Initialize dashboard
         async function init() {
-            await loadStats();
-            await loadPackages();
-            await loadInstalledPackages();
-
-            // Auto-refresh every 30 seconds
-            setInterval(() => {
-                loadStats();
-                loadInstalledPackages();
-            }, 30000);
-        }
-
-        // Load statistics
-        async function loadStats() {
-            try {
-                const response = await fetch('/api/stats');
-                const stats = await response.json();
-
-                document.getElementById('total-packages').textContent = stats.total_packages;
-                document.getElementById('installed-count').textContent = stats.installed_count;
-                document.getElementById('version').textContent = stats.version;
-            } catch (error) {
-                console.error('Failed to load stats:', error);
-            }
+            await Promise.all([loadPackages(), loadInstalledPackages()]);
+            setInterval(loadInstalledPackages, 30000);
         }
 
         // Load all packages
@@ -420,7 +383,9 @@
                 const data = await response.json();
                 allPackages = data.packages || [];
 
-                renderPackages(allPackages, 'all-packages');
+                document.getElementById('total-packages').textContent = allPackages.length;
+                document.getElementById('categories').textContent = new Set(allPackages.map(p => p.category)).size;
+                renderLists();
             } catch (error) {
                 console.error('Failed to load packages:', error);
                 showToast('Failed to load packages', 'error');
@@ -432,19 +397,25 @@
             try {
                 const response = await fetch('/api/installed');
                 const data = await response.json();
-                installedPackages = data.installed || [];
-
-                // Update installed badge
-                const installedFiltered = allPackages.filter(pkg =>
-                    installedPackages.includes(pkg.name)
-                );
-                renderPackages(installedFiltered, 'installed-packages');
-
-                // Update count
+                if (data.error) {
+                    showToast(data.error, 'error');
+                    document.getElementById('installed-count').textContent = '—';
+                    return;
+                }
+                installedPackages = data.installed;
+                renderLists();
                 document.getElementById('installed-count').textContent = installedPackages.length;
             } catch (error) {
                 console.error('Failed to load installed packages:', error);
             }
+        }
+
+        function renderLists() {
+            const query = document.getElementById('search').value.toLowerCase();
+            const filtered = allPackages.filter(pkg =>
+                pkg.name.toLowerCase().includes(query) || pkg.category.toLowerCase().includes(query));
+            renderPackages(filtered, 'all-packages');
+            renderPackages(filtered.filter(p => installedPackages.includes(p.name)), 'installed-packages');
         }
 
         // Render packages
@@ -478,17 +449,11 @@
         }
 
         // Search functionality
-        document.getElementById('search').addEventListener('input', (e) => {
-            const query = e.target.value.toLowerCase();
-            const filtered = allPackages.filter(pkg =>
-                pkg.name.toLowerCase().includes(query) ||
-                (pkg.category && pkg.category.toLowerCase().includes(query))
-            );
-            renderPackages(filtered, 'all-packages');
-        });
+        document.getElementById('search').addEventListener('input', renderLists);
 
         // Install package
         async function installPackage(packageName) {
+            if (!confirm(`Install ${packageName} with Homebrew on this computer?`)) return;
             showToast(`Installing ${packageName}...`, 'info');
             addToConsole(`Installing ${packageName}...`);
 
@@ -496,13 +461,13 @@
                 const response = await fetch('/api/install', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({package: packageName})
+                    body: JSON.stringify({package: packageName, confirmed: true})
                 });
 
                 const result = await response.json();
 
                 if (result.success) {
-                    showToast(`✅ ${packageName} installed successfully!`, 'success');
+                    showToast(`✅ ${packageName} install request completed!`, 'success');
                     addToConsole(result.output);
                     await loadInstalledPackages();
                 } else {
@@ -526,13 +491,13 @@
                 const response = await fetch('/api/uninstall', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({package: packageName})
+                    body: JSON.stringify({package: packageName, confirmed: true})
                 });
 
                 const result = await response.json();
 
                 if (result.success) {
-                    showToast(`✅ ${packageName} uninstalled successfully!`, 'success');
+                    showToast(`✅ ${packageName} uninstall request completed!`, 'success');
                     addToConsole(result.output);
                     await loadInstalledPackages();
                 } else {
@@ -547,15 +512,12 @@
 
         // Show package info
         function showInfo(packageName) {
-            addToConsole(`Fetching info for ${packageName}...`);
             runCommand(`info ${packageName}`);
         }
 
-        // Run command
-        async function runCommand(command) {
-            addToConsole(`Running: koala ${command}`);
-            // This would call the API to run the command
-            showToast(`Executing: ${command}`, 'info');
+        function runCommand(command) {
+            addToConsole(`Run in your terminal: ./koala ${command}`);
+            showToast('Command shown in the console', 'info');
         }
 
         // Tab switching
@@ -577,7 +539,7 @@
         function addToConsole(text) {
             const console = document.getElementById('console');
             const timestamp = new Date().toLocaleTimeString();
-            console.innerHTML += `\n[${timestamp}] ${text}`;
+            console.textContent += `\n[${timestamp}] ${text}`;
             console.scrollTop = console.scrollHeight;
         }
 
@@ -592,40 +554,6 @@
             setTimeout(() => {
                 toast.style.display = 'none';
             }, 3000);
-        }
-
-        // Advanced tools
-        function checkDependencies() {
-            addToConsole('Checking dependencies...');
-            showToast('Checking dependencies...', 'info');
-        }
-
-        function createSnapshot() {
-            const name = prompt('Enter snapshot name:');
-            if (name) {
-                addToConsole(`Creating snapshot: ${name}`);
-                showToast('Creating snapshot...', 'info');
-            }
-        }
-
-        function syncCloud() {
-            addToConsole('Syncing to cloud...');
-            showToast('Syncing to cloud...', 'info');
-        }
-
-        function exportPackages() {
-            addToConsole('Exporting package list...');
-            showToast('Exporting packages...', 'info');
-        }
-
-        function verifyPackages() {
-            addToConsole('Verifying all packages...');
-            showToast('Verification started...', 'info');
-        }
-
-        function cleanupSnapshots() {
-            addToConsole('Cleaning up old snapshots...');
-            showToast('Cleanup started...', 'info');
         }
 
         // Initialize on load

@@ -27,6 +27,7 @@ class Config:
         'plugin_auto_load': True,
         'confirm_before_install': True,
         'dry_run_by_default': False,
+        'check_dependencies': True,
     }
 
     def __init__(self):
@@ -108,7 +109,7 @@ plugin_auto_load: true
 # Ask for confirmation before installing packages
 confirm_before_install: true
 
-# Use dry-run mode by default (safer, but requires --no-dry-run to actually install)
+# Use dry-run mode by default (set to false to resume actual installs)
 dry_run_by_default: false
 """
 

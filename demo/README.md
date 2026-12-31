@@ -1,62 +1,12 @@
-# 🎬 Koala's Forge Demo
+# Demonstrating Koala's Forge
 
-This directory contains demo materials for Koala's Forge.
+Open the downloaded [picker](../gui/koalas_forge.html) directly in a browser. To include a local inventory, follow the [server setup](../GUI_AND_ERROR_HANDLING.md) and run `./launch.sh` from the repository root.
 
-## Creating Demo Materials
+1. Pick **Code** or **Make videos** and change the selected apps.
+2. Switch the target system and show the command and estimated download size.
+3. Open **Inspect script** and expand a line.
+4. Use **Share setup** and **Save shareable HTML**. Open the saved copy offline.
 
-### Automated Demo Recording
+Use sample selections when recording. Keep local paths and personal inventories out of screenshots.
 
-Run the Playwright script to automatically record a demo:
-
-```bash
-cd /Users/myko/app-installer
-python3 tests/demo_recording.py
-```
-
-This will:
-- Start the server
-- Open a browser
-- Navigate through key features
-- Take screenshots at each step
-- Record a video
-
-### Creating GIF
-
-Convert the demo into a GIF:
-
-```bash
-./create_demo_gif.sh
-```
-
-This will create an optimized GIF suitable for README.
-
-## Manual Screenshots
-
-To take manual screenshots:
-
-1. Launch Koala's Forge: `./launch.sh`
-2. Open browser to `http://localhost:8080`
-3. Navigate to features you want to showcase
-4. Take screenshots
-
-## What to Showcase
-
-Key features to highlight in demos:
-
-- ✨ Beautiful pastel UI with koala branding
-- 🧙 Wizard Mode for beginners
-- 🔧 Expert Mode with full control
-- 🎯 Preset packs for quick setup
-- 🔍 Search and category filtering
-- 🧪 Dry run mode
-- ⏸️ Pause/resume functionality
-- 📊 Real-time installation progress
-
-## Demo Files
-
-- `koalas-forge-demo.gif` - Animated demo GIF
-- `01-landing.png` - Landing page
-- `02-wizard-mode.png` - Wizard interface
-- `05-expert-mode.png` - Expert mode with presets
-- `07-app-grid.png` - App selection grid
-- `11-installation-modal.png` - Installation in progress
+The older [recording script](../tests/demo_recording.py) and [GIF helper](../create_demo_gif.sh) target a previous interface. The current [browser checks](../scripts/check_preview.py) run in [GitHub Actions](../.github/workflows/tests.yml). Screenshots and GIFs are generated locally and are not bundled here.

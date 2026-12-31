@@ -1,191 +1,46 @@
-# 🐨 Koala's Forge - Frequently Asked Questions
+# Koala's Forge FAQ
 
-## General Questions
+## Getting started
 
-### What is Koala's Forge?
-Koala's Forge is a free, open-source application installer that helps you set up your entire system in minutes. Think of it as a modern alternative to Ninite, but with more apps, better UI, and support for macOS, Linux, and Windows.
+### Which systems and package managers work?
 
-### Is it really free?
-Yes! Koala's Forge is completely free and open-source under the MIT license. No hidden costs, no premium tiers.
+[Portable profiles](docs/profiles.md) use Homebrew on macOS, APT on Linux and WinGet on Windows. The separate classic commands use Homebrew on macOS and Linux. The [picker](gui/koalas_forge.html) works offline from a downloaded copy.
 
-### What platforms are supported?
-- **macOS** 11+ (Full support)
-- **Linux** (Ubuntu 20.04+, planned)
-- **Windows** 10+ (planned)
+### Is it free?
 
-### How many applications are available?
-Currently 150+ applications across 10+ categories including Development, AI/ML, Creative, Gaming, Security, and more.
+Koala's Forge is free. The picker describes costs and account requirements for each app. Classic catalog entries can include paid software.
 
-## Installation Questions
+### How do I save or share my choices?
+
+Choose **Save profile** to download a JSON file. **Share setup** offers a selection link or a self-contained HTML copy. Review the app list before sharing. The [transfer guide](SYNC_GUIDE.md) explains how to move a capture and plan on the destination computer.
+
+## Installation
+
+### How can I preview changes?
+
+Run `./koala plan web-developer` to check local inventory against a starter profile. For classic packages, use `./koala install git --dry-run`. A classic dry run does not verify remote downloads, disk space or installed versions.
+
+### Can I resume or undo an installation?
+
+Use `./koala apply plan.json --resume` only for an interrupted apply started from the same saved plan. Use `./koala undo` to review eligible new installs. See [review and recovery](docs/profiles.md#review-and-recovery). Snapshot restore and automatic cloud transfer are unavailable.
+
+### How do I update or remove an app?
+
+Profile plans include upgrades reported by the manager. For a single classic Homebrew package, `./koala update jq` upgrades it and `./koala uninstall jq` removes it. These commands change your computer.
 
 ### Do I need administrator privileges?
-Some applications require administrator privileges to install. Koala's Forge will prompt you when needed.
 
-### Can I pause and resume installations?
-Yes! Click the "Pause" button during installation. Your progress is saved and you can resume anytime.
-
-### What is Dry Run mode?
-Dry Run mode simulates the installation without actually installing anything. It's perfect for:
-- Testing before committing
-- Checking disk space requirements
-- Verifying app compatibility
-- Previewing what will be installed
-
-### Can I install apps to custom locations?
-Yes! Click the "⚙️ Settings" button on any app card to choose a custom installation directory.
-
-### What if an installation fails?
-- Check the installation log for detailed error messages
-- Ensure you have sufficient disk space
-- Check your internet connection
-- Try installing the app individually
-- Report persistent issues on GitHub
-
-### Can I install multiple apps at once?
-Yes! Select as many apps as you want. Koala's Forge will queue them and install efficiently.
-
-### How long does installation take?
-It depends on:
-- Number of apps selected
-- Your internet speed
-- System specifications
-- App sizes
-
-Typically:
-- Small apps (< 100MB): 1-2 minutes
-- Medium apps (100MB - 1GB): 5-10 minutes
-- Large apps (> 1GB): 15-30 minutes
-
-## Feature Questions
-
-### What's the difference between Wizard and Expert mode?
-- **Wizard Mode**: Answer a few questions, get automatic recommendations. Perfect for beginners.
-- **Expert Mode**: Browse all apps, customize everything. Perfect for power users who know exactly what they want.
-
-### Can I use both modes?
-Absolutely! Switch between them anytime. You can start in Wizard mode and switch to Expert for fine-tuning.
-
-### What are preset packs?
-Preset packs are curated bundles of related applications:
-- AI Developer Pack: Ollama, Python, Jupyter, etc.
-- Full Stack Developer: Git, Docker, databases, etc.
-- Creative Suite: Blender, GIMP, video editors, etc.
-
-You can select multiple packs and they'll combine intelligently.
-
-### Can I save my selection for later?
-Yes! Click "Export Config" to save your app selection as a JSON file. Import it later or share with others.
-
-### How do I update installed apps?
-Apps with available updates show an "Update Available" badge. Select them and click "Update Selected Apps".
-
-### Can I uninstall apps through Koala's Forge?
-Yes! Select installed apps and choose "Uninstall" from the action menu.
-
-## Technical Questions
-
-### How does Koala's Forge work?
-Koala's Forge uses package managers (like Homebrew on macOS) to install applications. It's a beautiful interface on top of tried-and-true package management tools.
-
-### Does it require internet?
-Yes, for downloading applications. The web interface runs locally and doesn't send data anywhere.
-
-### Is my data collected?
-No. Koala's Forge:
-- Runs entirely on your local machine
-- Doesn't collect analytics
-- Doesn't send data to external servers
-- Is fully open-source (you can verify this)
-
-### Can I use it offline?
-You need internet to download apps, but you can:
-- Browse the interface offline
-- Export configurations offline
-- Use the Lite GUI without a browser
-
-### What package managers are supported?
-- **macOS**: Homebrew (primary)
-- **Linux**: apt, dnf, pacman (planned)
-- **Windows**: Chocolatey, winget (planned)
-
-### Can I add custom applications?
-Yes! Edit `apps.yaml` to add your own applications. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+Run Koala and its local servers as your regular user. Package managers may ask for administrator approval during installation. Review the planned commands first.
 
 ## Troubleshooting
 
 ### The web interface won't load
-1. Check if Python 3 is installed: `python3 --version`
-2. Install dependencies: `pip3 install aiohttp websockets pyyaml`
-3. Try the Lite GUI: `python3 gui/koalas_forge_lite.py`
-4. Run verification: `./verify_installation.sh`
 
-### Port 8080 is already in use
-Launch with a custom port:
-```bash
-./launch.sh --port 3000
-```
+After the [Python setup](README.md#browser-and-classic-cli-setup), run `./launch.sh` and open [localhost:8080](http://localhost:8080). If a port is busy, try `./launch.sh --port 3000 --ws-port 8766` and open [localhost:3000](http://localhost:3000).
 
-### Installation is stuck
-1. Check the installation log for errors
-2. Try pausing and resuming
-3. Cancel and retry the specific app
-4. Check your internet connection
+### What if installation fails?
 
-### Homebrew is not installed (macOS)
-Koala's Forge can help install Homebrew. You'll be prompted on first run.
-
-### I get permission errors
-Some apps need administrator access:
-```bash
-sudo ./launch.sh
-```
-
-### The theme toggle isn't working
-Clear your browser cache or try:
-- Press Ctrl+Shift+R (hard refresh)
-- Open in incognito/private mode
-- Check localStorage is enabled
-
-## Comparison Questions
-
-### How is this different from Ninite?
-See the comparison table in [README.md](README.md). Key differences:
-- Koala's Forge is free and open-source
-- 150+ apps vs Ninite's ~90
-- Works on macOS, Linux, Windows (vs Windows only)
-- Modern web interface
-- More features (pause/resume, dry run, uninstall, etc.)
-
-### Why not just use Homebrew directly?
-You absolutely can! Koala's Forge is for people who want:
-- A visual interface
-- Smart recommendations
-- Preset packs for common setups
-- Easy discovery of new apps
-- One-click installation of multiple apps
-
-### Can it replace [other tool]?
-Koala's Forge is designed to complement, not replace, your existing tools. Use it alongside your package manager, IDE, or other automation tools.
-
-## Security Questions
-
-### Is it safe to use?
-Yes! Koala's Forge:
-- Is open-source (verify the code yourself)
-- Uses trusted package managers
-- Doesn't execute arbitrary code
-- Shows exactly what it will do (especially in Dry Run mode)
-
-### How do I know apps are legitimate?
-Koala's Forge only installs from official package manager repositories (like Homebrew), which vet applications.
-
-### Can I review what will be installed?
-Yes! Use Dry Run mode to see exactly what will happen without making changes.
-
-### What permissions does it need?
-- Internet access (to download apps)
-- File system access (to install apps)
-- Administrator access (only for certain apps)
+Read the terminal output and run `./koala doctor` for diagnostic suggestions. Check your package manager, network and available space. See [web troubleshooting](GUI_AND_ERROR_HANDLING.md) for dashboard errors.
 
 ## Contributing Questions
 
@@ -206,7 +61,7 @@ Open a bug report on GitHub with:
 - Steps to reproduce
 - Expected vs actual behavior
 - Your system info
-- Installation logs (if applicable)
+- Relevant log excerpts with personal details and secrets removed
 
 ## Getting Help
 

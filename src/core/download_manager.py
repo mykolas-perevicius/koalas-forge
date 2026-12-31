@@ -17,16 +17,8 @@ from pathlib import Path
 from typing import Optional, Callable, Dict, Any, Set
 from urllib.parse import urlparse
 
-try:
-    import aiohttp
-    import aiofiles
-except ImportError:
-    import subprocess
-    import sys
-    print("Installing required packages...")
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "aiohttp", "aiofiles"])
-    import aiohttp
-    import aiofiles
+import aiohttp
+import aiofiles
 
 
 logger = logging.getLogger(__name__)

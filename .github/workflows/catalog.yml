@@ -1,0 +1,33 @@
+name: Weekly catalog report
+on:
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' || vars.KOALA_WEEKLY_CATALOG == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Compare all three public catalogs
+        run: |
+          mkdir indexes
+          curl -fsSL --retry 3 https://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.xz -o indexes/Packages.xz
+          curl -fsSL --retry 3 https://cdn.winget.microsoft.com/cache/source.msix -o indexes/source.msix
+          for type in formula cask; do
+            curl -fsSL --retry 3 "https://formulae.brew.sh/api/$type.json" -o "indexes/$type.json"
+          done
+          python scripts/check_profile_catalog.py indexes --report changes.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalog-changes
+          path: changes.txt
+          if-no-files-found: error

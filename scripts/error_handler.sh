@@ -81,12 +81,7 @@ error_handler() {
     # Display user-friendly error message
     display_error "$error_type" "$command" "$line_number"
 
-    # Attempt recovery
-    if attempt_recovery "$error_type" "$command"; then
-        log_info "Recovery successful, continuing..."
-        return 0
-    fi
-
+    # BASH_COMMAND is diagnostic text. Never execute it again.
     # Offer rollback option
     if [[ ${#INSTALLED_PACKAGES[@]} -gt 0 ]] || [[ ${#MODIFIED_FILES[@]} -gt 0 ]]; then
         if prompt_user "Do you want to rollback changes?"; then
@@ -212,70 +207,6 @@ display_error() {
     echo -e "${MAGENTA}Full error details saved to: $ERROR_LOG${NC}"
 }
 
-# Attempt automatic recovery
-attempt_recovery() {
-    local error_type=$1
-    local command=$2
-
-    log_info "Attempting automatic recovery for $error_type error..."
-
-    case "$error_type" in
-        package_manager)
-            # Try alternative package manager or skip optional package
-            if [[ $command == *"brew"* ]]; then
-                log_info "Attempting to fix Homebrew..."
-                brew doctor 2>/dev/null || true
-                brew update 2>/dev/null || true
-                # Retry original command
-                eval "$command" 2>/dev/null && return 0
-            fi
-            ;;
-
-        network)
-            # Retry with exponential backoff
-            local max_retries=3
-            local retry=0
-            local wait_time=2
-
-            while [[ $retry -lt $max_retries ]]; do
-                log_info "Retry attempt $((retry + 1))/$max_retries..."
-                sleep "$wait_time"
-
-                if eval "$command" 2>/dev/null; then
-                    return 0
-                fi
-
-                wait_time=$((wait_time * 2))
-                retry=$((retry + 1))
-            done
-            ;;
-
-        permission)
-            # Try with sudo if not already
-            if [[ $command != *"sudo"* ]]; then
-                log_info "Retrying with sudo..."
-                if sudo $command 2>/dev/null; then
-                    return 0
-                fi
-            fi
-            ;;
-
-        filesystem)
-            # Check and free disk space if needed
-            local available=$(df / | awk 'NR==2 {print $4}')
-            if [[ $available -lt 1000000 ]]; then  # Less than 1GB
-                log_warning "Low disk space detected"
-                # Try to clean up
-                cleanup_temp_files
-                # Retry command
-                eval "$command" 2>/dev/null && return 0
-            fi
-            ;;
-    esac
-
-    return 1
-}
-
 # Perform rollback
 perform_rollback() {
     echo -e "${YELLOW}🔄 Starting rollback...${NC}"
@@ -286,6 +217,10 @@ perform_rollback() {
     # Uninstall packages in reverse order
     for ((i=${#INSTALLED_PACKAGES[@]}-1; i>=0; i--)); do
         local pkg="${INSTALLED_PACKAGES[$i]}"
+        if [[ ! "$pkg" =~ ^[a-zA-Z0-9][a-zA-Z0-9@+._-]*$ ]]; then
+            log_error "Invalid package identifier"
+            return 1
+        fi
         echo "  Removing $pkg..."
         if command -v brew &>/dev/null; then
             brew uninstall "$pkg" 2>/dev/null || true
@@ -462,12 +397,10 @@ cleanup_temp_files() {
 
 # Safe command execution with error handling
 safe_execute() {
-    local command=$1
-    local description=${2:-"Executing command"}
-
+    local description=$1
+    shift
     log_info "$description"
-
-    if eval "$command"; then
+    if [[ $# -gt 0 ]] && "$@"; then
         log_success "$description - Success"
         return 0
     else
@@ -581,9 +514,7 @@ check_prerequisites() {
 # Validate installation
 validate_installation() {
     local package=$1
-    local validation_command=${2:-"command -v $package"}
-
-    if eval "$validation_command" &>/dev/null; then
+    if [[ "$package" =~ ^[a-zA-Z0-9][a-zA-Z0-9@+._-]*$ ]] && command -v -- "$package" &>/dev/null; then
         log_success "$package installed successfully"
         return 0
     else

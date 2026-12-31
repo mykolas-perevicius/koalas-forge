@@ -70,9 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Added - Architecture & Code Quality
 - 🏗️ **New Core Module Structure** (`src/core/`)
-  - `platform_detection.py` - Enhanced platform and architecture detection
-  - `download_manager.py` - Modular download management with resume
-  - `errors.py` - Centralized error handling
+  - `src/core/platform_detection.py` - Enhanced platform and architecture detection
+  - `src/core/download_manager.py` - Modular download management with resume
+  - `src/core/errors.py` - Centralized error handling
   - Improved code organization and maintainability
 
 - 🧪 **Expanded Test Suite**

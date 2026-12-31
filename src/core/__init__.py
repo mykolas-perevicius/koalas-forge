@@ -15,13 +15,13 @@ from .platform_detection import (
     is_apple_silicon
 )
 
-from .download_manager import (
-    DownloadManager,
-    DownloadProgress,
-    DownloadStatus,
-    DownloadTask,
-    download_file
-)
+def __getattr__(name):
+    # Only the optional downloader needs aiohttp and aiofiles.
+    if name in {"DownloadManager", "DownloadProgress", "DownloadStatus", "DownloadTask", "download_file"}:
+        from . import download_manager
+        return getattr(download_manager, name)
+    raise AttributeError(name)
+
 
 from .errors import (
     KoalasForgeError,

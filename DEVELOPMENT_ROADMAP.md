@@ -103,13 +103,7 @@ This document outlines the planned features and enhancements for Koala's Forge.
 ### 3. CLI Tool + Google Account Integration
 **Priority**: High | **Complexity**: High | **Est. Time**: 2 weeks
 
-**CLI Features**:
-- `koala install git docker python` - Quick installations
-- `koala update --all` - Update all apps
-- `koala search <term>` - Search for apps
-- `koala list` - Show installed apps
-- `koala profile use work` - Switch profiles
-- `koala sync` - Sync with cloud
+The [CLI guide](CLI_GUIDE.md) covers current commands. Account integration and cloud transfer below are proposals.
 
 **Google Integration**:
 - Sign in with Google
@@ -126,30 +120,7 @@ This document outlines the planned features and enhancements for Koala's Forge.
 5. Sync mechanism
 6. Conflict resolution
 
-**Commands**:
-```bash
-# Installation
-koala install <app1> <app2> ...
-koala install --preset ai-developer
-koala install --from profile.json
-
-# Management
-koala update [app1] [app2] | --all
-koala uninstall <app1> <app2>
-koala list [--installed | --available]
-
-# Profiles
-koala profile create <name>
-koala profile use <name>
-koala profile export <name>
-koala profile import <file/url>
-
-# Sync
-koala login  # Google OAuth
-koala sync push
-koala sync pull
-koala logout
-```
+For current profile workflows, see [moving a setup](README.md#move-your-setup). There are no account login or logout commands.
 
 ### 4. Dependency Visualization
 **Priority**: Medium | **Complexity**: High | **Est. Time**: 1-2 weeks

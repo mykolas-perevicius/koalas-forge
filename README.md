@@ -1,282 +1,153 @@
 # 🐨 Koala's Forge
 
-**The free, powerful alternative to Ninite for 2025**
+Set up a computer from a short list of apps. Koala compares your profile with the machine, shows the package-manager commands and asks before making changes. The profile commands need only Python 3.12 and the system's package manager. On Windows use `py koala` in place of `./koala`.
 
-Choose your apps. Click install. Get on with your life.
+## Pick and share apps
 
-![Version](https://img.shields.io/badge/version-1.7.0-success)
-![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
+Open [the picker](gui/koalas_forge.html) in a browser from a downloaded copy of the repository. The HTML file works offline, with no setup or server. Start with Study, Code, Make videos or Family laptop. Tick individual apps and choose the destination system.
 
-<!-- Demo GIF will be added here -->
-<!-- ![Koala's Forge Demo](demo/koalas-forge-demo.gif) -->
+**Share setup** puts the app IDs and system in the URL fragment. A link works for people who can open the same page address. If you're using a local file or localhost, choose **Save shareable HTML** instead. The saved copy opens with your selection on another computer and excludes the machine inventory. Check the selection for anything you prefer to keep private.
 
----
+**Inspect script** explains each line when you tap it or press Enter. The script and short command both require a trusted copy of this repository on the destination computer. Save the script in that folder. For example, on Linux you can compare these two read-only previews.
 
-## ⚡ NEW: v1.7.0 - History & Verification Update (Latest)
+```sh
+python3 koala plan apt:git,jq --json
+python3 koala-apt.py --json
+```
 
-**📜 Install History! 🔍 Package Verification! 🎯 Advanced Search!**
+Use a script saved for just Git and jq for that example. Run it without `--json` to review and confirm changes. Only run downloaded code after inspecting it. The package manager may require administrator approval. See [how download estimates and the weekly report work](docs/profiles.md).
 
-Koala's Forge now includes a full-featured command-line interface!
+## Try a profile
 
-```bash
-# Install apps with one command
-./koala install git docker python
+Run the examples from the repository root. Choose a [starter profile](profiles/) or use a capture from another machine.
 
-# Search 100+ packages
-./koala search ai
+| Profile | Includes |
+| --- | --- |
+| `web-developer` | Git, Node.js, Neovim, Firefox, jq and ripgrep |
+| `python-and-data` | Python, SQLite, R, Git and jq |
+| `video-and-streaming` | OBS Studio, FFmpeg, Audacity, HandBrake and VLC |
+| `family-laptop` | Firefox, LibreOffice, VLC, Thunderbird and KeePassXC |
 
-# Browse by category
+```sh
+./koala plan web-developer
+./koala plan web-developer --json > plan.json
+./koala apply plan.json
+```
+
+Only the last command can install anything. Review the displayed commands and type `yes` once. To plan and confirm in one invocation, use `./koala apply web-developer`. System authentication or vendor prompts may still appear.
+
+- **install** adds an absent package. **upgrade** updates an installed package when the manager reports an available update.
+- **skip** leaves the package alone. **cannot-do** explains a missing mapping, unavailable manager or other limitation. These rows have no command. Apply can run the other rows and exits nonzero if any were blocked.
+- Apply checks a saved plan against the current machine before running it. A changed plan needs a fresh review. Execution stops at the first failure or interruption. Run `./koala apply plan.json --resume` with the same input to review and retry the remaining commands. Keep the original file until the run finishes.
+- Koala never issues an uninstall, cleanup or rollback during apply. APT runs with `--no-remove`. The manager may resolve dependencies and replace older versions of requested apps. A failed run leaves completed work in place.
+
+## Preview a Brewfile
+
+Supply your own file named `Brewfile` in the repository root.
+
+```sh
+./koala import Brewfile
+./koala brewfile Brewfile --json > plan.json
+```
+
+Both commands only plan. They match literal `brew "git"` and `cask "firefox"` entries against the portable catalog, then query the destination's package manager. They never evaluate Ruby or invoke Homebrew Bundle. Koala reports unmapped packages, taps, options and unsupported statements by line number on stderr. The parser reads one declaration per line and cannot interpret Ruby conditions. Check the list before applying.
+
+`./koala plan Brewfile` works too. For a differently named file, use `./koala brewfile FILE` or `./koala import --brewfile FILE`. Only a separate `./koala apply plan.json` can install the reviewed selection.
+
+## Move your setup
+
+```sh
+./koala capture my-apps.json
+./koala plan my-apps.json
+```
+
+Copy the profile to the new machine and plan there. Capture writes only a format version and recognized IDs from the [29-app portable catalog](profiles/catalog.json). Unrecognized apps, raw package output, versions, paths, account information and settings are excluded. Check the app list before sharing it. Omit the filename to print JSON. Capture refuses to overwrite a file.
+
+A minimal custom profile is `{"version":1,"packages":["git","jq"]}`. Profiles express intent across operating systems. A saved **plan** includes machine-specific commands. Keep it local. See [catalog sources, check dates and platform limits](docs/profiles.md).
+
+## Compare computers and undo a run
+
+Use two existing captures named `laptop.json` and `desktop.json` for the diff example. Undo requires an earlier confirmed apply.
+
+```sh
+./koala doctor web-developer
+./koala diff laptop.json desktop.json --target linux -o missing.json
+./koala plan missing.json
+./koala undo
+```
+
+- **Doctor** checks the named profile, or all portable apps by default. It explains missing and outdated apps and shows when an earlier executable in PATH hides another copy. Suggested commands are for review only.
+- **Diff** starts from the first capture and adds only IDs missing from it that have a match on the target. Extras stay installed. Use `--target linux`, `macos` or `windows` for the first computer. The default is the current OS. For a different OS, availability is based on the mapping table. Run plan on the destination for a live check. Unmatched IDs go to stderr. Omit `-o` to print the JSON.
+- **Undo** shows removal commands and asks before running them. Only verified new installs from the last confirmed apply qualify. A no-change replay leaves that record intact. Use `./koala undo hexyl` for a subset. Earlier apps, upgrades and dependencies are excluded. Undo is separate from classic installs and snapshots.
+
+## Browser and classic CLI setup
+
+Use Python 3.12 with virtual environment support. From the repository root, run
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+./koala --help
+```
+
+The older `install`, `list` and `export` commands use [apps.yaml](apps.yaml), a separate Homebrew catalog. For those installs, set up [Homebrew](https://brew.sh/) first. Run as your regular user. Check the environment with `./koala health`.
+
+| System | Package operations |
+| --- | --- |
+| Linux | Install, update and uninstall Homebrew formulas marked for Linux. Native apt, dnf and snap packages are outside this catalog. |
+| macOS | Homebrew formulas and casks. Update and uninstall individual packages. |
+| Windows | Use the portable profile commands with WinGet. |
+
+## Find and preview apps
+
+```sh
 ./koala categories
 ./koala list --category development_core
-
-# Automatic rollback points
-./koala rollback list
+./koala search python
+./koala info python@3.11
+./koala install git python@3.11 jq --dry-run
+./koala preset list
+./koala preset ai-developer --dry-run
 ```
 
-**👉 [Quick Start Guide](QUICKSTART.md)** | **[Full CLI Reference](CLI_GUIDE.md)**
+Use a catalog package ID or a quoted display name such as `"Python 3.11"`. Dry runs validate names and platform rules and print planned commands. They do not check remote availability, check existing versions or run package managers. Some presets include macOS casks.
 
----
+## Install and manage packages
 
-## 🚀 What is Koala's Forge?
+`./koala install jq` makes a real change. Multiple packages run concurrently by default. Use `--sequential` to run one at a time. A failed package gives the command a nonzero exit status. Other packages in the same request may have succeeded. Check the summary before retrying.
 
-Koala's Forge is a modern, web-based application installer that lets you set up your entire system in minutes. Like Ninite, but **free**, **open-source**, and designed for everything you need in 2025 - from development tools to AI models to creative software.
-
-### ✨ Why Koala's Forge?
-
-- 🎨 **Beautiful Web Interface** - Modern, intuitive design with pastel nature colors
-- 🎯 **Smart Presets** - One-click packs for AI Development, Creative Work, Gaming, and more
-- 🔧 **Full Control** - Choose exactly what you want, configure install locations
-- ⏸️ **Pause & Resume** - Installation taking too long? Pause and come back later
-- 🔄 **Update & Uninstall** - Manage your apps long after installation
-- 🧙 **Wizard Mode** - Perfect for beginners who just want it to work
-- 📦 **150+ Applications** - Everything from VS Code to Blender to local AI models
-
-## ⚡ Quick Start
-
-### Launch Koala's Forge
-
-```bash
-# Clone the repository
-git clone https://github.com/mykolas-perevicius/koalas-forge.git
-cd koalas-forge
-
-# Launch the web interface
-./launch.sh
+```sh
+./koala list --installed
+./koala verify jq
+./koala history
+./koala export setup.json
+./koala import setup.json --dry-run
+printf 'git\njq\n' > packages.txt
+./koala batch packages.txt --dry-run
+./koala compare packages.txt
 ```
 
-Then open your browser to **http://localhost:8080** and start selecting apps!
+Export creates `setup.json` in the example only if it detects installed catalog packages. Import accepts CLI exports in JSON, YAML or text. Batch and compare read one package per line. Omitting `--dry-run` from batch, classic export import or preset starts an install. On macOS and Linux with Homebrew, `./koala update jq` and `./koala uninstall jq` also change the system.
 
-### Preset Packs (One-Click Install)
+CLI state lives under `~/.koalas-forge`. Use `./koala privacy disable` to stop new install history and system-state tracking. Snapshots are separate package inventories and can include unrelated software. Inspect them with `./koala rollback list` and preview pruning with `./koala cleanup --dry-run`. Keep inventories, logs and exports private.
 
-- **🤖 AI Developer Pack** - Local LLMs, Python, Jupyter, CUDA toolkit
-- **💻 Full Stack Developer** - All languages, databases, Docker, cloud tools
-- **🎨 Creative Suite** - Blender, GIMP, DaVinci Resolve, Audacity
-- **🎮 Gaming Setup** - Steam, Discord, OBS Studio
-- **🔒 Security & Privacy** - VPN, password managers, security tools
-- **📊 Data Science** - Python, R, Jupyter, visualization tools
+## Local web interfaces
 
-## 🎨 Features
+- For a preview of the current computer, run `./launch.sh` and open [localhost:8080](http://localhost:8080). The page loads a plan snapshot for the local catalog. Choose the matching OS and select **Preview local plan**, or paste a capture. Matching stays in the browser. Refresh to check again. Static files do not probe your computer.
+- Stop that server with Ctrl+C before running `./koala dashboard` on port 8080. This separate experimental page lists supported apps and asks before changes. Its install and uninstall buttons invoke real CLI operations. Quick command examples must be run in a terminal.
 
-### Modern Web Interface
-- Beautiful pastel design inspired by nature 🌿
-- Responsive layout works on any screen size
-- Real-time installation progress with timer ⏱️
-- Search and filter apps instantly
-- Dark mode toggle 🌙
+The compatibility commands `./launch_gui.sh` and `./start_sync.sh` both forward to `./launch.sh`. See the [picker and terminal guide](SYNC_GUIDE.md). Keep both servers local. The preview server also exposes package-changing API routes. Close it when finished.
 
-### 🆕 Smart Recommendations (v1.1.0)
-- **AI-like suggestions** - Get intelligent app recommendations based on your selection
-- **40+ relationships** - Complementary apps, dependencies, and workflow patterns
-- **5 workflow patterns** - Web dev, AI dev, creative, gaming, data science
-- **Top 6 display** - Most relevant recommendations with contextual reasoning
-- **One-click add** - Instantly add recommended apps to your selection
+## Limits
 
-### 📁 Installation Profiles (v1.1.0)
-- **Save profiles** - Store your app selections with custom names and descriptions
-- **One-click loading** - Instantly apply saved profiles
-- **Share with teams** - Export profiles as JSON files
-- **Import profiles** - Load shared configurations from files
-- **Multi-machine setup** - Replicate setups across devices in seconds
+Snapshot restore, update-all and cloud profile transfer are unavailable. Events and loaded plugins last for one process. Only load trusted Python plugins. Dependency hints, recovery suggestions and breakage reports are experimental. There is no guarantee of rollback, compatibility or app health. Older guides and shell scripts describe earlier prototypes. Use the commands above for this version.
 
-### 💡 Quick Win Features (v1.1.0)
-- **Installation Timer** - See elapsed time, remaining time, and speed (apps/min)
-- **Disk Space Calculator** - Know exactly how much space you need with color-coded warnings
-- **Recent Apps** - Discover new additions with animated "New!" badges
+## Tests
 
-### 🎯 Event-Driven Architecture & Advanced Systems (v1.2.0)
-
-#### Event System
-- **Reactive architecture** - Complete event-driven design with EventBus
-- **20+ event types** - Track everything from installs to downloads to errors
-- **Priority handlers** - Control execution order of event listeners
-- **Event history** - Debug and audit all system events
-- **Async support** - Mix sync and async event handlers seamlessly
-
-#### Plugin System
-- **Full extensibility** - Create custom plugins for any functionality
-- **Auto-discovery** - Plugins automatically detected from `~/.koalas-forge/plugins/`
-- **Hot reload** - Load, unload, and reload plugins without restart
-- **Event integration** - Plugins hook into the event system
-- **Example included** - `InstallationLogger` plugin demonstrates the API
-
-#### Rollback System
-- **Safe installations** - Snapshot your system before changes
-- **Lightweight** - Only tracks packages, not files (99% space savings)
-- **One-command rollback** - Restore to any previous state instantly
-- **Cross-platform** - Works with brew, apt, snap, winget, and more
-- **No bloat** - Smart tracking of what was actually installed
-
-#### Parallel Downloads
-- **5x faster installs** - Download up to 5 apps concurrently
-- **Resume support** - Continue interrupted downloads
-- **Progress tracking** - Real-time stats for each download
-- **Checksum verification** - Ensure integrity of all downloads
-- **Smart caching** - Avoid re-downloading the same files
-
-#### Cloud Sync
-- **Cross-device profiles** - Sync your setup across all machines
-- **File-based backend** - Works with Dropbox, iCloud, OneDrive, Google Drive
-- **Encrypted storage** - Your profiles are encrypted at rest
-- **Auto-detection** - Automatically finds your cloud storage
-- **No server needed** - Pure peer-to-peer via cloud storage
-
-### Smart Installation
-- **Dry run mode** - Test installations without making changes 🧪
-- **Parallel downloads** - Install multiple apps simultaneously
-- **Resume support** - Power went out? Pick up where you left off
-- **Dependency handling** - Automatically installs requirements
-- **Custom locations** - Choose where each app gets installed
-- **Unattended mode** - Perfect for automation
-
-### Application Management
-- ✅ Install new applications
-- 🔄 Update existing applications
-- 🗑️ Uninstall applications
-- 📊 View installed apps and versions
-- 🔍 Detect what's already installed
-
-## 📦 Application Categories
-
-**Development** (40+ apps)
-- Editors: VS Code, Cursor, Zed, Neovim
-- Languages: Python, Node, Rust, Go, Java
-- Tools: Git, Docker, Kubernetes, Postman
-- Databases: PostgreSQL, MySQL, Redis, MongoDB
-
-**AI & Machine Learning** (15+ apps)
-- Ollama, LM Studio, GPT4All, Jan
-- ComfyUI, Text Generation WebUI
-- CUDA Toolkit, TensorFlow, PyTorch
-
-**Creative** (20+ apps)
-- 3D: Blender
-- 2D: GIMP, Inkscape, Krita
-- Video: DaVinci Resolve, OBS Studio
-- Audio: Audacity, Ardour
-
-**Productivity** (25+ apps)
-- Note-taking: Obsidian, Notion
-- Communication: Slack, Discord, Zoom
-- Utilities: Rectangle, Raycast, Alfred
-
-**Gaming & Entertainment** (15+ apps)
-- Platforms: Steam, Epic Games
-- Tools: Discord, OBS Studio
-- Media: Spotify, VLC
-
-**Security** (10+ apps)
-- VPNs: NordVPN, ProtonVPN
-- Password Managers: 1Password, Bitwarden
-- Tools: Wireshark, Burp Suite
-
-## 🖥️ System Requirements
-
-| Component | Minimum | Recommended |
-|-----------|---------|-------------|
-| **OS** | macOS 11+, Ubuntu 20.04+, Windows 10+ | Latest stable release |
-| **RAM** | 4GB | 16GB+ (for AI workloads) |
-| **Storage** | 20GB free | 100GB+ free |
-| **Internet** | Required for downloads | Broadband connection |
-| **GPU** | Optional | Recommended for AI/gaming |
-
-## 🧙 Usage Modes
-
-### Wizard Mode (Recommended for Beginners)
-1. Launch Koala's Forge
-2. Answer a few quick questions about what you need
-3. Review the suggested apps
-4. Click "Install" and relax ☕
-
-### Expert Mode
-1. Browse all 150+ applications
-2. Select exactly what you want
-3. Configure install locations and options
-4. Install, update, or uninstall with full control
-
-## 🎯 Example Workflows
-
-### "I'm a new developer"
-→ Use Wizard Mode → Select "Full Stack Developer" → Add GitHub Desktop → Install
-
-### "I want to run AI models locally"
-→ Expert Mode → AI Category → Select Ollama, LM Studio, ComfyUI → Install
-
-### "Set up my new gaming PC"
-→ Select "Gaming Setup" preset → Add your favorite launchers → Install
-
-## 🛠️ Advanced Usage
-
-```bash
-# Launch with specific port
-./launch.sh --port 3000
-
-# CLI mode (no GUI)
-./install.sh --apps "git,python,docker" --yes
-
-# Update all installed apps
-./install.sh --update-all
-
-# Uninstall apps
-./install.sh --uninstall "app1,app2"
-
-# Export your configuration
-./install.sh --export my-setup.json
-
-# Install from saved configuration
-./install.sh --import my-setup.json
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest -q tests
 ```
 
-## 🌟 Comparison with Ninite
-
-| Feature | Koala's Forge 🐨 | Ninite |
-|---------|-----------------|--------|
-| **Price** | Free & Open Source | Free (basic) / Paid (Pro) |
-| **App Selection** | 150+ apps | ~90 apps |
-| **Interface** | Modern web UI | Windows installer only |
-| **Platform** | macOS, Linux, Windows | Windows only |
-| **AI/ML Tools** | ✅ Extensive | ❌ None |
-| **Customization** | Full control | Limited |
-| **Update Apps** | ✅ Yes | ✅ Yes (Pro only) |
-| **Uninstall** | ✅ Yes | ❌ No |
-| **Pause/Resume** | ✅ Yes | ❌ No |
-
-## 📄 License
-
-MIT License - Use it however you want!
-
-## 🤝 Contributing
-
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-## 💬 Support
-
-- 🐛 [Report a bug](https://github.com/mykolas-perevicius/koalas-forge/issues)
-- 💡 [Request a feature](https://github.com/mykolas-perevicius/koalas-forge/issues)
-- 📖 [Read the docs](https://github.com/mykolas-perevicius/koalas-forge/wiki)
-
----
-
-**Made with 💚 for developers, creators, and power users**
-
-*Because setting up your computer shouldn't take all day* 🐨
+Use Node.js 20+ for the JavaScript parity tests. With Node and the Python dependencies present the suite works offline on Linux. It uses temporary home directories, fake package managers and local HTTP requests. It installs no apps and needs no sudo. GitHub Actions runs this suite on Ubuntu. The separate hosted profile jobs on Ubuntu, macOS and Windows install small tools for real, check replay, failure, resume and undo, then exchange allowlisted captures for read-only comparisons. Run the portable suite with `python3 -S -m unittest discover -s tests -p test_profiles.py`. Separate upgrade jobs install older hexyl releases on Ubuntu, Apple Silicon macOS and Windows, verify the new executable and check for a no-change plan. For local diagnostics, `./koala self-test --quick` runs a smaller set of built-in checks.

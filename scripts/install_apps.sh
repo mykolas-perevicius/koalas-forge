@@ -26,6 +26,11 @@ install_app() {
         return 0
     fi
     
+    if [[ ! "$package" =~ ^[a-zA-Z0-9][a-zA-Z0-9@+._-]*$ ]]; then
+        log_error "Invalid package identifier"
+        return 1
+    fi
+
     case "$install_type" in
         brew)
             if brew list "$package" &>/dev/null; then

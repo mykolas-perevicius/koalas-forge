@@ -7,6 +7,7 @@ Handles package dependencies, conflicts, and auto-recovery
 import asyncio
 import json
 import os
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Set, Tuple, Any
 from enum import Enum
@@ -76,10 +77,10 @@ class DependencyResolver:
     def __init__(self, apps_file: str = None):
         # Use enhanced file if it exists, otherwise fall back to regular apps.yaml
         if apps_file is None:
-            if os.path.exists('apps_enhanced.yaml'):
-                self.apps_file = 'apps_enhanced.yaml'
-            else:
-                self.apps_file = 'apps.yaml'
+            root = Path(__file__).resolve().parents[2]
+            self.apps_file = root / 'apps_enhanced.yaml'
+            if not self.apps_file.exists():
+                self.apps_file = root / 'apps.yaml'
         else:
             self.apps_file = apps_file
         self.packages: Dict[str, Package] = {}

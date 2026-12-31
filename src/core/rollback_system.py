@@ -9,6 +9,7 @@ import json
 import logging
 import platform
 import subprocess
+import shutil
 import time
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
@@ -104,7 +105,7 @@ class RollbackManager:
                 json.dump(data, f, indent=2)
             logger.debug("Snapshots saved to disk")
         except Exception as e:
-            logger.error(f"Failed to save snapshots: {e}")
+            raise OSError("Could not save snapshots") from e
 
     async def create_snapshot(self, description: str) -> str:
         """
@@ -116,23 +117,20 @@ class RollbackManager:
         Returns:
             Snapshot ID
         """
-        snapshot_id = f"snapshot_{int(time.time())}"
+        snapshot_id = f"snapshot_{time.time_ns()}"
 
         logger.info(f"📸 Creating snapshot: {description}")
 
         # Get current system state
         installed_apps = await self._get_installed_apps()
-        env_vars = dict(os.environ) if 'os' in dir() else {}
-        path_entries = env_vars.get('PATH', '').split(':')
-
         # Create snapshot
         snapshot = SystemSnapshot(
             id=snapshot_id,
             timestamp=time.time(),
             description=description,
             installed_apps=installed_apps,
-            environment_vars=env_vars,
-            path_entries=path_entries,
+            environment_vars={},
+            path_entries=[],
             platform_info={
                 'system': platform.system(),
                 'release': platform.release(),
@@ -173,8 +171,12 @@ class RollbackManager:
             if system == "Darwin":  # macOS
                 apps.extend(await self._get_brew_apps())
             elif system == "Linux":
-                apps.extend(await self._get_apt_apps())
-                apps.extend(await self._get_snap_apps())
+                if shutil.which('brew'):
+                    apps.extend(await self._get_brew_apps())
+                if shutil.which('dpkg'):
+                    apps.extend(await self._get_apt_apps())
+                if shutil.which('snap'):
+                    apps.extend(await self._get_snap_apps())
             elif system == "Windows":
                 apps.extend(await self._get_winget_apps())
 
@@ -428,10 +430,6 @@ class RollbackManager:
             logger.info(f"🗑️  Deleted snapshot: {snapshot_id}")
             return True
         return False
-
-
-# Import os for environment variables
-import os
 
 
 # Example usage
