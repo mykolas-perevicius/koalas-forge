@@ -4,6 +4,7 @@
 A powerful command-line interface for managing your app installations.
 
 Usage:
+  koala brewfile <file> [--json]      Preview mapped Brewfile entries only
   koala plan <profile> [--json]       Preview a portable app profile
   koala apply <profile|plan> [--resume] Run reviewed changes after confirmation
   koala doctor [profile]              Check packages and PATH without changes
@@ -1538,8 +1539,10 @@ async def main():
     export_parser.add_argument('--format', choices=['txt', 'json', 'yaml'], default='txt', help='Export format (default: txt)')
 
     # Import command
-    import_parser = subparsers.add_parser('import', help='Import and install packages from file (txt, json, yaml)')
+    import_parser = subparsers.add_parser('import', help='Install classic exports or preview a Brewfile')
     import_parser.add_argument('file', help='File to import from')
+    import_parser.add_argument('--brewfile', action='store_true', help='Only preview Brewfile entries')
+    import_parser.add_argument('--json', action='store_true', help='Emit Brewfile plan JSON')
     import_parser.add_argument('--dry-run', action='store_true', help='Show what would be installed')
 
     # Compare command
@@ -1648,7 +1651,12 @@ async def main():
         parser.print_help()
         return
 
-    if args.command in ('plan', 'apply', 'capture', 'undo', 'doctor', 'diff'):
+    if args.command == 'import':
+        if args.brewfile or profile_cli.brewfile.is_brewfile(args.file):
+            args.command, args.profile = 'brewfile', args.file
+        elif args.json:
+            parser.error('--json requires a Brewfile')
+    if args.command in ('brewfile', 'plan', 'apply', 'capture', 'undo', 'doctor', 'diff'):
         sys.exit(profile_cli.run(args))
 
     try:

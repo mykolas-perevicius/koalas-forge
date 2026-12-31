@@ -41,6 +41,17 @@ Only the last command can install anything. Review the displayed commands and ty
 - Apply checks a saved plan against the current machine before running it. A changed plan needs a fresh review. Execution stops at the first failure or interruption. Run `./koala apply plan.json --resume` with the same input to review and retry the remaining commands. Keep the original file until the run finishes.
 - Koala never issues an uninstall, cleanup or rollback during apply. APT runs with `--no-remove`. The manager may resolve dependencies and replace older versions of requested apps. A failed run leaves completed work in place.
 
+## Preview a Brewfile
+
+```sh
+./koala import Brewfile
+./koala brewfile path/to/Brewfile --json > plan.json
+```
+
+Both commands only plan. They match literal `brew "git"` and `cask "firefox"` entries against the portable catalog, then query the destination's package manager. They never evaluate Ruby or invoke Homebrew Bundle. Koala reports unmapped packages, taps, options and unsupported statements by line number on stderr. The parser reads one declaration per line and cannot interpret Ruby conditions. Check the list before applying.
+
+`./koala plan Brewfile` works too. For a differently named file, use `./koala brewfile FILE` or `./koala import --brewfile FILE`. Only a separate `./koala apply plan.json` can install the reviewed selection.
+
 ## Move your setup
 
 ```sh
@@ -114,7 +125,7 @@ printf 'git\njq\n' > packages.txt
 ./koala compare packages.txt
 ```
 
-Export covers detected catalog packages only. Import accepts CLI exports in JSON, YAML or text. Batch and compare read one package per line. Omitting `--dry-run` from batch, import or preset starts an install. On macOS and Linux with Homebrew, `./koala update jq` and `./koala uninstall jq` also change the system.
+Export covers detected catalog packages only. Import accepts CLI exports in JSON, YAML or text. Batch and compare read one package per line. Omitting `--dry-run` from batch, classic export import or preset starts an install. On macOS and Linux with Homebrew, `./koala update jq` and `./koala uninstall jq` also change the system.
 
 CLI state lives under `~/.koalas-forge`. Use `./koala privacy disable` to stop new install history and system-state tracking. Snapshots are separate package inventories and can include unrelated software. Inspect them with `./koala rollback list` and preview pruning with `./koala cleanup --dry-run`. Keep inventories, logs and exports private.
 

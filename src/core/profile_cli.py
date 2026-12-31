@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import diagnostics, receipts
+from . import brewfile, diagnostics, receipts
 from .profiles import (InventoryError, READY, capture, inventory, plan, profile,
                        query, read_document, render, winget_ids)
 
@@ -26,7 +26,10 @@ def add_commands(commands):
     undo.add_argument('packages', nargs='*', help='Optional subset of portable IDs')
     options = 'Ready profiles: ' + ', '.join(READY)
     preview = commands.add_parser('plan', help='Preview a profile', description=options)
-    preview.add_argument('profile', help='Ready name or JSON profile')
+    preview.add_argument('profile', help='Ready name, JSON profile or Brewfile')
+    bundle = commands.add_parser('brewfile', help='Preview a Brewfile without installing')
+    bundle.add_argument('profile', metavar='FILE')
+    bundle.add_argument('--json', action='store_true', help='Emit a reviewable plan')
     preview.add_argument('--json', action='store_true', help='Emit a reviewable plan')
     apply = commands.add_parser('apply', help='Run a reviewed plan', description=options)
     apply.add_argument('profile', help='Ready name, JSON profile or saved JSON plan')
@@ -184,8 +187,14 @@ def run(args):
             else:
                 with Path(args.output).open('x', encoding='utf-8') as out:
                     print(text, file=out)
-        elif args.command == 'plan':
-            result = plan(read_document(args.profile))
+        elif args.command in ('plan', 'brewfile'):
+            if args.command == 'brewfile' or brewfile.is_brewfile(args.profile):
+                source, warnings = brewfile.parse(args.profile)
+                for warning in warnings:
+                    print(warning, file=sys.stderr)
+            else:
+                source = read_document(args.profile)
+            result = plan(source)
             print(json.dumps(result, indent=2) if args.json else render(result))
         else:
             signal.signal(signal.SIGINT, signal.default_int_handler)
